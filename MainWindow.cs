@@ -180,8 +180,10 @@ partial class MainWindow : Window
         try { return new System.Windows.Input.KeyGestureConverter().ConvertToInvariantString(new System.Windows.Input.KeyGesture(key, modifiers)); }
         catch (Exception e) when (e is NotSupportedException or System.ComponentModel.InvalidEnumArgumentException) { return null; }
     }
-    static void CheckShortcut()
+    void CheckShortcut()
     {
+        bool handled = false; var last = pressed; holding = true; Hook(handle, 0x312, 1, 0, ref handled); holding = false;
+        if (!handled || pressed != last) throw new Exception("Shortcut repeated while held");
         var both = System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Alt;
         if (ShortcutOf(System.Windows.Input.Key.Space, both) != "Ctrl+Alt+Space" || ShortcutOf(System.Windows.Input.Key.A, 0) != null || ShortcutOf(System.Windows.Input.Key.LeftCtrl, both) != null || ShortcutOf(System.Windows.Input.Key.Tab, 0) != null || ShortcutOf(System.Windows.Input.Key.Space, System.Windows.Input.ModifierKeys.Shift) != null || ShortcutOf(System.Windows.Input.Key.F9, 0) != "F9")
             throw new Exception("Shortcut capture");

@@ -125,7 +125,9 @@ partial class MainWindow
         if (w == 2) Cancel();
         else if (w == 1)
         {
-            pressed = DateTime.Now;
+            // Windows forgets that the keys are down each time Esc is registered or released, and sends the shortcut again.
+            if (holding) return 0;
+            holding = true; pressed = DateTime.Now; timer.Interval = TimeSpan.FromMilliseconds(35);
             if (!busy) { if (page != SetupPage) Start(); else if (Practicing && IsActive) StartPractice(); else Restore(); }
             // Dictating matters more than a speed test, which can run again later.
             else if (testing) { interruptTest = true; work?.Cancel(); }
@@ -141,11 +143,12 @@ partial class MainWindow
     }
     // Someone who holds the keys while one press is enough would start and stop in turn without knowing why.
     DateTime pressed;
-    bool gripped;
+    bool gripped, holding;
     static bool HoldsForNothing(int mode, TimeSpan since, bool down) => mode == 1 && down && since.TotalMilliseconds >= 700;
     static bool StopsOnRelease(int mode, TimeSpan held) => mode == 0 || (mode == 2 && held.TotalMilliseconds >= 400);
     void Tick(object? sender, EventArgs args)
     {
+        if (holding && !Desktop.Down(hotkey)) holding = false;
         if (recording != null)
         {
             var elapsed = DateTime.Now - started;
@@ -167,7 +170,7 @@ partial class MainWindow
         }
         else
         {
-            if (!overlay.IsVisible) timer.Interval = TimeSpan.FromSeconds(2);
+            if (!overlay.IsVisible && !holding) timer.Interval = TimeSpan.FromSeconds(2);
             if (o.Unloads && DateTime.Now > unloadAt) { engine.Dispose(); unloadAt = DateTime.MaxValue; }
         }
     }
