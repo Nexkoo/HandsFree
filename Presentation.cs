@@ -61,8 +61,10 @@ partial class MainWindow
         if (!Desktop.HideFromCapture(new System.Windows.Interop.WindowInteropHelper(overlay).Handle, true)) throw new Exception("Overlay is visible to screen capture");
         overlay.Hide(); (o.Live, o.Preview) = (live, preview); ShowText("", "");
     }
+    const int HiddenOverlay = 3;
     void ShowOverlay()
     {
+        if (o.Position == HiddenOverlay) return;
         fadeTimer.Stop();
         bool text = o.Live && o.Preview;
         overlay.Width = text ? 560 : 340; overlay.Height = text ? 132 : 54;
@@ -137,8 +139,15 @@ partial class MainWindow
     void LanguageSelectors()
     {
         Select("Interface", ["Français", "English"], o.English ? 1 : 0, i => { o.English = i == 1; Dispatcher.InvokeAsync(Draw); });
-        if (Active.IsParakeet) Label(T("Parakeet Ultra détecte automatiquement la langue.", "Parakeet Ultra detects the language automatically."));
-        else Select(T("Langue dictée", "Speech"), ["Auto", "Français", "English"], o.Language, i => o.Language = i);
+        string[] known = Active.Languages.Select(Spoken.Short).Distinct().OrderBy(c => Spoken.Name(c, o.English), StringComparer.CurrentCulture).ToArray();
+        if (known.Length == 1) Label(T("Ce modèle dicte uniquement en : ", "This model only dictates in: ") + Spoken.Name(known[0], o.English));
+        else if (Active.CpuOnly) Label(T("Ce modèle détecte automatiquement la langue.", "This model detects the language automatically."));
+        else
+        {
+            string[] codes = [Spoken.Auto, .. known];
+            Select(T("Langue dictée", "Speech"), codes.Select(c => Spoken.Name(c, o.English)).ToArray(), Array.IndexOf(codes, Speech), i => { o.Speech = codes[i]; Dispatcher.InvokeAsync(Draw); });
+            if (o.Speech != Speech) pages.Children.Add(LabelOf(T("Le modèle actif ne connaît pas cette langue : ", "The active model does not know this language: ") + Spoken.Name(o.Speech!, o.English), 14, Muted));
+        }
     }
     void Dashboard()
     {
@@ -157,18 +166,19 @@ partial class MainWindow
             });
         }
         hero.Children.Add(keys);
-        hero.Children.Add(LabelOf(o.Mode == 0 ? T("Maintiens pour parler, puis relâche pour insérer le texte.", "Hold to speak, then release to insert text.") : T("Un appui pour parler, un autre pour insérer.", "Press to speak, then press again to insert."), 15, Brushes.White));
+        hero.Children.Add(LabelOf(o.Mode == 0 ? T("Maintiens pour parler, puis relâche pour insérer le texte.", "Hold to speak, then release to insert text.") : o.Mode == 1 ? T("Un appui pour parler, un autre pour insérer.", "Press to speak, then press again to insert.")
+            : T("Maintiens pour parler, ou appuie brièvement pour commencer puis pour terminer.", "Hold to speak, or tap once to start and again to finish."), 15, Brushes.White));
         pages.Children.Add(new Border { Background = Ink, CornerRadius = new(16), Padding = new(22, 12, 22, 12), Child = hero, Margin = new(0, 4, 0, 10) });
         var model = Card();
         model.Children.Add(LabelOf(T("MODÈLE ACTIF", "ACTIVE MODEL") + "    /    " + (UseGpu ? "VULKAN" : "CPU"), 12, Highlight));
         model.Children.Add(LabelOf(Active.ToString(), 20));
-        int choice = hw.Recommend(o.Gpu);
-        if (!Active.IsParakeet && choice != o.ModelIndex) model.Children.Add(LabelOf(T("Suggestion   ·   ", "Suggested   ·   ") + Model.All[choice], 14, Muted));
+        var choice = hw.Recommend(o.Gpu, MainLanguage);
+        if (choice.Name != Active.Name) model.Children.Add(LabelOf(T("Suggestion   ·   ", "Suggested   ·   ") + choice, 14, Muted));
         var stats = Card();
         stats.Children.Add(LabelOf(o.Adapter ?? hw.Name, 19));
         stats.Children.Add(LabelOf($"{hw.Vram} GiB VRAM    /    {hw.Ram} GiB RAM    /    {Environment.ProcessorCount} " + T("processeurs logiques", "logical processors"), 14, Muted));
         stats.Children.Add(LabelOf(o.Benchmark ?? T("Test disponible hors ligne", "Offline test available"), 14));
-        Row(ButtonOf(T("Choisir un modèle", "Choose a model"), () => Navigate(1)), ButtonOf(Active.IsParakeet ? T("Tester le CPU", "Test CPU") : T("Tester CPU et GPU", "Test CPU and GPU"), async () => await Benchmark(), true));
+        Row(ButtonOf(T("Choisir un modèle", "Choose a model"), () => Navigate(1)), ButtonOf(Active.CpuOnly ? T("Tester le CPU", "Test CPU") : T("Tester CPU et GPU", "Test CPU and GPU"), async () => await Benchmark(), true));
         pages.Children.Add(LabelOf(T("Échap annule la dictée. Fermer réduit dans la zone de notification.", "Esc cancels dictation. Close to minimize to the tray."), 13, Muted));
     }
 }

@@ -2,6 +2,24 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.4.0
+
+- 75 modèles au catalogue, dont les 31 mis en avant par Handy : Cohere, Parakeet, Canary, Qwen3-ASR, Voxtral, Granite, SenseVoice, Fun-ASR, GigaAM, Nemotron, Moonshine, Whisper et d’autres.
+- Nouveau moteur transcribe.cpp 0.6.0 dans le processus isolé. Tous les modèles du catalogue utilisent le CPU ou une carte graphique Vulkan, y compris Parakeet.
+- Une centaine de langues dictées, selon le modèle. Détection automatique aussi pour les modèles qui n’en disposent pas.
+- Texte en continu sans découpage avec les modèles compatibles.
+- Page Modèles avec recherche, filtre par langue, taux d’erreur, vitesse, licence et recommandation selon la langue et le PC.
+- Dictionnaire transmis aussi à Parakeet, Qwen3-ASR, Granite et Fun-ASR. Textes sans espaces pour le chinois, le japonais ou le thaï. « Um » conservé en allemand et en portugais.
+- Les modèles déjà installés et les réglages sont conservés. Un modèle qui ne se charge pas affiche la cause réelle.
+
+## 1.3.1
+
+- Réglages regroupés par section, avec une partie À propos.
+- Comportement Auto du raccourci : appui court pour basculer, appui long pour maintenir. Saisie du raccourci en appuyant sur les touches.
+- Envoi automatique par Entrée ou Ctrl+Entrée, espace finale, copie du texte dans le presse-papiers.
+- Coupure du son du PC pendant l’enregistrement. Capsule masquable.
+- Déchargement du modèle après 15 minutes ou 1 heure, démarrage masqué, icône de notification facultative.
+
 ## 1.3.0
 
 - Option « Transcrire pendant que je parle », désactivée par défaut. Segments coupés aux pauses, attente réduite après le relâchement, insertion finale unique.

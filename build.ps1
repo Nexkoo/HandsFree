@@ -13,6 +13,10 @@ function Get-Asset($name,$url,$sha) {
 Get-Asset tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21
 Get-Asset vad.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin 29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf
 Get-Asset jfk.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav 59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E
+Get-Asset transcribe.tar.gz https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz d30604227513b5b6545544940806379b5d4e2349efd47265d4db6611cdab453f
+New-Item .cache\transcribe -ItemType Directory -Force | Out-Null
+tar.exe -xmzf .cache\transcribe.tar.gz -C .cache\transcribe --strip-components=1
+if ($LASTEXITCODE) {throw 'transcribe.cpp'}
 Get-Asset nsis.zip https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip C7D27F780DDB6CFFB4730138CD1591E841F4B7EDB155856901CDF5F214394FA1
 if (!(Test-Path .cache\nsis-3.11\makensis.exe)) {Expand-Archive .cache\nsis.zip .cache}
 dotnet restore --packages .cache/packages --locked-mode
@@ -27,7 +31,10 @@ if ($LASTEXITCODE) {throw 'Publish'}
 $crt = Get-Item "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$crt) {throw 'Missing Visual C++ x64 CRT'}
 Copy-Item "$($crt.FullName)\*.dll" $release
+# Windows looks next to a library for its dependencies, not next to the executable.
+Copy-Item "$($crt.FullName)\msvcp140.dll", "$($crt.FullName)\vcruntime140.dll", "$($crt.FullName)\vcruntime140_1.dll" "$release\transcribe"
 Copy-Item LICENSE,THIRD-PARTY.md,LICENSE-sherpa-onnx.txt,LICENSE-onnxruntime.txt $release
+Copy-Item .cache\transcribe\licenses "$release\transcribe\licenses" -Recurse
 Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | ForEach-Object {
     'Delete "$INSTDIR\' + $_.FullName.Substring($release.Length+1) + '"'
 } | Set-Content .cache\remove.nsh -Encoding UTF8

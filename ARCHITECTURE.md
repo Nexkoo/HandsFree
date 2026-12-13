@@ -1,4 +1,4 @@
-# Architecture de HandsFree 1.3.0
+# Architecture de HandsFree 1.4.0
 
 ## Du raccourci au champ de texte
 
@@ -12,8 +12,8 @@ flowchart TD
     E -->|après RecordingStopped| F
     F --> G[Engine.Run et processus enfant]
     G --> H[Silero VAD]
-    H --> I[Whisper CPU ou Vulkan]
-    H --> J[Parakeet Ultra CPU]
+    H --> I[transcribe.cpp, CPU ou Vulkan]
+    H --> J[Anciens moteurs Whisper.net et Sherpa-ONNX]
     I --> K[Assemblage puis Corrections.Apply]
     J --> K
     K --> L[Desktop.Insert]
@@ -36,6 +36,7 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 
 - **Régulation.** `Capture.Take` coupe à la demande, à la dernière pause connue. Quand le moteur est occupé, le segment grandit et le nombre d’inférences baisse. Aucun échantillon n’est transcrit deux fois dans le texte final, il n’y a donc pas de chevauchement à fusionner.
 - **Aperçu.** La fin non validée est transcrite seulement si le moteur est libre et si le coût estimé est inférieur à 500 ms. Le coût de Whisper est presque constant, celui de Parakeet suit la durée. Le résultat va dans la capsule et n’alimente jamais `Text`.
+- **Modèles continus.** `Follow` envoie le son nouveau toutes les 250 ms environ avec `Flow.Feed`, puis `Flow.Last` à la fin. Le worker garde l’état. `Capture` conserve l’enregistrement entier : en cas d’échec, `Finish` le transcrit en une fois, sur CPU si la carte graphique est en cause.
 - **Échec.** Un segment en erreur retourne dans `Capture`. La boucle s’arrête et `Finish` le reprend après l’enregistrement.
 - **Annulation.** `Cancel` annule le jeton et tue l’appel en cours. `Complete` attend toujours la fin de la boucle avant de libérer la session. Une nouvelle dictée ne peut donc pas croiser un ancien résultat.
 - **Langue.** En mode automatique, la première langue reconnue est conservée, car la détection double presque le temps de Whisper sur CPU.
@@ -44,10 +45,13 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 ### Processus de transcription
 
 - `Engine.Prepare` démarre ou réutilise un processus enfant selon le chemin du modèle et le périphérique. `--worker` reçoit le chemin et un indice GPU, négatif pour le CPU. Le préchargement est distinct de la première inférence.
-- Les flux standard redirigés servent de canaux binaires. Une requête contient la langue puis les mots du dictionnaire, écrits par `BinaryWriter.Write(string)`, la taille en octets sur 32 bits puis le PCM. La réponse est une chaîne JSON sérialisant `Result`, écrite avec le même préfixe de longueur .NET. Ne pas écrire de diagnostic sur la sortie standard du worker.
+- Les flux standard redirigés servent de canaux binaires. Une requête contient un entier `Flow`, la langue puis les mots du dictionnaire, écrits par `BinaryWriter.Write(string)`, la taille en octets sur 32 bits puis le PCM. La réponse est une chaîne JSON sérialisant `Result`, écrite avec le même préfixe de longueur .NET. Ne pas écrire de diagnostic sur la sortie standard du worker.
 - Le protocole est strictement séquentiel. Il n’existe ni identifiant de requête ni multiplexage. Deux appels concurrents à `Run` sur la même instance risquent de mélanger les flux. L’annulation tue le processus actif. Le délai limite est le maximum de cinq minutes et de quatre fois la durée du segment.
-- Silero détecte les régions parlées et conserve la plage de la première à la dernière avec une marge. Whisper.net traite le fichier GGML avec langue automatique, française ou anglaise. Un dossier de modèle sélectionne [Parakeet.cs](Parakeet.cs), avec Sherpa-ONNX sur CPU, langue automatique et fenêtres de 20 à 30 secondes pour les extraits longs.
-- Le mode mémoire automatique libère le moteur après cinq minutes d’inactivité. Les autres choix permettent la libération après utilisation ou le maintien en mémoire.
+- Silero détecte les régions parlées et conserve la plage de la première à la dernière avec une marge. Le chemin du modèle choisit le moteur. Un fichier `.gguf` passe par [Transcribe.cs](Transcribe.cs). Un fichier `.bin` passe par Whisper.net. Un dossier passe par [Parakeet.cs](Parakeet.cs) et Sherpa-ONNX sur CPU.
+- [Transcribe.cs](Transcribe.cs) lie transcribe.cpp 0.6.0 par P/Invoke, depuis le sous-dossier `transcribe`. Ses bibliothèques GGML n’ont pas les mêmes noms que celles de Whisper.net et cohabitent dans le worker. La taille de chaque structure est comparée à celle de la bibliothèque au chargement. Sur CPU, le pilote graphique n’est jamais chargé. Whisper demande l’horodatage des segments, sans quoi une phrase à cheval sur deux fenêtres de 30 secondes est perdue. Les messages de la bibliothèque sont ignorés, car ils peuvent contenir du texte.
+- Les modèles à fenêtre limitée (`Window` dans le catalogue) reçoivent des morceaux de 20 à 30 secondes. Un modèle multilingue sans détection de langue est précédé d’une détection par Whisper Tiny.
+- Une erreur du worker est écrite sur la sortie d’erreur avec le préfixe `HandsFree: ` et remontée à l’interface.
+- Le moteur est libéré après chaque dictée, après 5 minutes, 15 minutes ou 1 heure d’inactivité, ou jamais. `Options.Memory` est enregistré par numéro. Conserver ces valeurs et ajouter les nouvelles à la fin.
 
 ### Interface et mesures
 
@@ -58,11 +62,14 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 | [DictionaryPage.cs](DictionaryPage.cs) | Édition et aperçu local des mots et des substitutions |
 | [Vocabulary.cs](Vocabulary.cs) | Recherche des mots attendus par prononciation approchée |
 | [Comparison.cs](Comparison.cs) | Comparaison des modèles installés et distance d’édition sur les mots |
-| [Models.cs](Models.cs) | Catalogue, contrôle SHA-256, téléchargement, préférences et estimation du matériel |
+| [ModelsPage.cs](ModelsPage.cs) | Recherche, filtre par langue et cartes de modèles |
+| [Catalog.json](Catalog.json) | Modèles, révisions, empreintes, langues, licences et mesures publiées |
+| [Languages.cs](Languages.cs) | Codes et noms des langues, assemblage des écritures sans espaces |
+| [Models.cs](Models.cs) | Lecture du catalogue, contrôle SHA-256, téléchargement, préférences et estimation du matériel |
 
 Les différents fichiers de fenêtre forment une même classe partielle. `Draw` reconstruit les contrôles. Éviter de l’appeler à chaque tampon audio. La capsule affiche le niveau et le temps, puis l’état de transcription. `WS_EX_NOACTIVATE` l’empêche de prendre le focus. `SetWindowDisplayAffinity` la masque dans les captures quand elle affiche du texte. Les textes visibles sont choisis par `T(fr, en)`.
 
-`Benchmark` valide le modèle actif sur un extrait anglais, teste les cartes Vulkan disponibles pour Whisper et choisit le calcul automatique. `Compare` utilise une référence commune, sans corrections. Il affiche la médiane de trois essais après préchauffage. Les temps proviennent du worker et excluent le chargement, l’attente dans une file et l’insertion. Ils ne mesurent donc pas la latence perçue après relâchement. `--bench-live` de [LiveBench.cs](LiveBench.cs) rejoue un WAV en temps réel et mesure cette attente, hors insertion.
+`Benchmark` valide le modèle actif sur un extrait anglais, teste les cartes Vulkan disponibles et choisit le calcul automatique. `Compare` utilise une référence commune, sans corrections. Il affiche la médiane de trois essais après préchauffage. Les temps proviennent du worker et excluent le chargement, l’attente dans une file et l’insertion. Ils ne mesurent donc pas la latence perçue après relâchement. `--bench-live` de [LiveBench.cs](LiveBench.cs) rejoue un WAV en temps réel et mesure cette attente, hors insertion.
 
 ### Données et installation
 
@@ -74,4 +81,4 @@ Les différents fichiers de fenêtre forment une même classe partielle. `Draw` 
 | `%LOCALAPPDATA%\HandsFree\models` | Modèles optionnels et téléchargements en cours |
 | `.cache` et `dist` dans le dépôt | Ressources de compilation et livrables locaux ignorés par Git |
 
-Le choix de modèle est un indice dans `Model.All`. Garder l’ordre pour les anciennes configurations ou écrire une migration. [build.ps1](build.ps1) génère le manifeste de suppression utilisé par [setup.nsi](setup.nsi). L’utilisateur choisit séparément de supprimer les modèles supplémentaires, les préférences et l’historique. Voir [THIRD-PARTY.md](THIRD-PARTY.md) pour les licences.
+Le choix de modèle est enregistré dans `ModelId`, le nom du fichier pour le catalogue. `ModelIndex` et `Language` ne servent qu’à lire une configuration antérieure à la 1.4.0 : ne pas déplacer les cinq premiers modèles de `Model.All`. `Catalog.json` est dérivé de `src-tauri/src/catalog/catalog.json` de Handy 0.10.3 (MIT), avec des descriptions propres à HandsFree. Une mise à jour d’un fichier de modèle change son nom ou son empreinte : vérifier les modèles déjà installés. [build.ps1](build.ps1) génère le manifeste de suppression utilisé par [setup.nsi](setup.nsi). L’utilisateur choisit séparément de supprimer les modèles supplémentaires, les préférences et l’historique. Voir [THIRD-PARTY.md](THIRD-PARTY.md) pour les licences.

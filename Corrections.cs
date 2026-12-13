@@ -6,11 +6,13 @@ sealed class Corrections
     public Dictionary<string, string> Terms { get; set; } = new();
     // Expected words, matched by sound. Terms are exact replacements and take priority.
     public List<string> Words { get; set; } = new();
+    // Sent to the engine, one word per line.
+    public string Hint() => string.Join('\n', Words);
     // Whisper reads this before listening. Its prompt is short, so keep the first words only.
-    public string Hint()
+    public static string Prompt(string words)
     {
         string hint = "";
-        foreach (string word in Words) { if (hint.Length + word.Length > 300) break; hint += (hint.Length == 0 ? "" : ", ") + word; }
+        foreach (string word in words.Split('\n')) { if (hint.Length + word.Length > 300) break; hint += (hint.Length == 0 ? "" : ", ") + word; }
         return hint.Length == 0 ? "" : hint + ".";
     }
     public bool Technical { get; set; }
@@ -46,7 +48,7 @@ sealed class Corrections
     };
 
     // Match the longest phrase once. Replacement text is literal and never becomes another rule.
-    public string Apply(string text)
+    public string Apply(string text, string? language = null)
     {
         if (!Technical && !Fillers && !French && Terms.Count == 0 && Words.Count == 0) return text;
         var rules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -54,7 +56,9 @@ sealed class Corrections
         foreach (var pair in Terms) rules[pair.Key] = pair.Value;
         if (Fillers)
         {
-            text = Regex.Replace(text, @"(?<![\w'-])(?:e+u+h+|u+h+|u+m+|hu+m+|h+m+)(?![\w'-])(?:[ \t]*[,;])?[ \t]*", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            // "Um" is an ordinary word in German, Portuguese and a few other languages.
+            string um = (language ?? System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName) is "de" or "pt" or "lb" or "is" or "fo" or "la" or "af" ? "" : "u+m+|hu+m+|";
+            text = Regex.Replace(text, @"(?<![\w'-])(?:e+u+h+|u+h+|" + um + @"h+m+)(?![\w'-])(?:[ \t]*[,;])?[ \t]*", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             text = Regex.Replace(text, @"[ \t]+([.,!?])", "$1").Trim();
             if (!text.Any(char.IsLetterOrDigit)) return "";
         }
@@ -66,8 +70,9 @@ sealed class Corrections
             text = Regex.Replace(text, @"[ \t\u00a0]*»", "\u00a0»");
         }
         if (rules.Count == 0) return Vocabulary.Apply(text, Words);
-        var alternatives = string.Join("|", rules.Keys.OrderByDescending(s => s.Length).Select(Regex.Escape));
-        var match = new Regex(@"(?<![\w@/])(?:" + alternatives + @")(?![\w@/])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+        var alternatives = string.Join("|", rules.Keys.OrderByDescending(s => s.Length).Select(k =>
+            (Spoken.Unspaced(k[0]) ? "" : @"(?<![\w@/])") + Regex.Escape(k) + (Spoken.Unspaced(k[^1]) ? "" : @"(?![\w@/])")));
+        var match = new Regex(alternatives, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
         var result = new System.Text.StringBuilder(); int position = 0;
         foreach (Match m in match.Matches(text))
         {
@@ -90,6 +95,8 @@ sealed class Corrections
         Expect(c.Apply("Nebuh C++ C++17 nexko"), "Nebuh CPP C++17 $1");
         Expect(c.Apply("12:30 https://github.com/a?b=1"), "12:30 https://github.com/a?b=1");
         Expect(c.Apply("Hum, euh..."), "");
+        Expect(c.Apply("Es geht um neun, uh, um zehn", "de"), "Es geht um neun, um zehn");
+        c.Terms["耐克"] = "Nexko"; Expect(c.Apply("我在耐克工作。"), "我在Nexko工作。");
         c.Words.Add("Mindlab"); c.Terms["mind lab"] = "exact";
         Expect(c.Apply("mind lab et mine lab sur git hub"), "exact et Mindlab sur GitHub");
         Vocabulary.Check();

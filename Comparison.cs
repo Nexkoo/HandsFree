@@ -40,9 +40,11 @@ partial class MainWindow
     readonly List<Measurement> scores = new();
     readonly List<string> failures = new();
     bool sortErrors;
+    // The bundled clip is in English.
+    Model[] Compared() => Model.All.Where(m => m.Installed && (comparisonFile != null || Spoken.Match(m, "en") != null)).ToArray();
     void ComparisonPage()
     {
-        var available = Model.All.Count(m => m.Installed);
+        var available = Compared().Length;
         pages.Children.Add(LabelOf(T("Même extrait pour chaque modèle installé. Trois passages après préchauffage, sans correction du texte.",
             "One clip for every installed model. Three timed runs after warm-up, without text corrections."), 14, Muted));
         var input = Card();
@@ -75,8 +77,8 @@ partial class MainWindow
         Row(ButtonOf(T("Comparer", "Compare") + $"   ·   {available} " + (available == 1 ? T("modèle", "model") : T("modèles", "models")), async () => await Compare()),
             ButtonOf(sortErrors ? T("Trier par temps", "Sort by time") : T("Trier par erreur", "Sort by errors"), () => { sortErrors = !sortErrors; Draw(); }, true));
         pages.Children.Add(results); RenderScores(results);
-        if (scores.Count == 0) pages.Children.Add(LabelOf(T("Le test utilise le CPU et le GPU Vulkan disponible pour Whisper. Parakeet utilise le CPU. Le fichier et le texte restent en mémoire.",
-            "Tests CPU and available Vulkan GPU for Whisper. Parakeet uses CPU. Audio and text stay in memory."), 14, Muted));
+        if (scores.Count == 0) pages.Children.Add(LabelOf(T("Le test utilise le CPU et la carte graphique Vulkan quand le modèle le permet. Le fichier et le texte restent en mémoire.",
+            "Tests the CPU, and the Vulkan graphics card when the model allows it. Audio and text stay in memory."), 14, Muted));
     }
     void RenderScores(StackPanel panel)
     {
@@ -122,13 +124,13 @@ partial class MainWindow
             var sample = Engine.Sample(comparisonFile ?? "jfk.wav");
             var cards = await Engine.Adapters(token);
             engine.Device = o.Device < cards.Length ? o.Device : 0;
-            foreach (var model in Model.All.Where(m => m.Installed))
+            foreach (var model in Compared())
             {
                 foreach (bool gpu in new[] { false, true })
                 {
-                    if (gpu && (cards.Length == 0 || model.IsParakeet)) continue;
+                    if (gpu && (cards.Length == 0 || model.CpuOnly)) continue;
                     string backend = gpu ? "Vulkan" : "CPU";
-                    string name = model.IsParakeet ? "Parakeet Ultra" : "Whisper " + model.Id;
+                    string name = model.Name + (model.Old && model != Model.All[0] ? T(" (ancien moteur)", " (old engine)") : "");
                     try
                     {
                         var trials = new List<Result>();
@@ -136,7 +138,7 @@ partial class MainWindow
                         {
                             token.ThrowIfCancellationRequested();
                             status.Text = $"{name}   ·   {backend}   ·   " + (i == 0 ? T("Préchauffage", "Warm-up") : $"{i}/3");
-                            var result = await engine.Run(model.FileName, gpu, "auto", sample, token);
+                            var result = await engine.Run(model.FileName, gpu, comparisonFile == null ? "en" : Spoken.Match(model, o.Speech!) == null ? Spoken.Auto : o.Speech!, sample, token);
                             if (i > 0) trials.Add(result);
                         }
                         var median = trials.OrderBy(t => t.Ms).ElementAt(1);

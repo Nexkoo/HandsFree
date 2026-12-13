@@ -1,6 +1,6 @@
 # Reprendre HandsFree
 
-**Point de départ — 1.3.0 sur Windows 11 x64.** La transcription progressive est implémentée. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
+**Point de départ — 1.4.0 sur Windows 11 x64.** Le catalogue de 75 modèles et le moteur transcribe.cpp sont intégrés. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
 
 ## Première session
 
@@ -29,7 +29,27 @@ La machine de validation dispose de 32 Gio de RAM, de 28 processeurs logiques et
 
 Ces sept essais ont obtenu 0 % d’erreur par mot sur cet extrait court. Il ne suffit pas à classer la précision. Small était disponible dans les fichiers de distribution et a été testé séparément en français. Ces chiffres sont des observations locales, sans garantie sur d’autres PC.
 
-La sonde CUDA de Sherpa-ONNX 1.13.8 a annoncé uniquement `CPUExecutionProvider` et un repli CPU. Garder Parakeet Ultra sur CPU pour cette distribution. Son import attend les quatre fichiers ONNX INT8 et de vocabulaire décrits dans le README. Les poids SafeTensors originaux ne sont pas directement chargeables.
+L’ancien Parakeet Ultra ONNX reste sur CPU. Sa version GGUF du catalogue utilise Vulkan.
+
+### Modèles du catalogue (1.4.0)
+
+Sur la même machine, 37 modèles sur 75 ont été essayés, dont les 31 mis en avant, avec des phrases lues des corpus publics et un bruit de fond de 15 secondes. Aucun échec, aucun texte inventé sur le bruit. Pour les 38 autres, seuls le lien, la taille et l’empreinte publiée ont été contrôlés. Temps pour une phrase française de 10 secondes, modèle chargé :
+
+| Modèle | Vulkan | CPU | Mémoire graphique |
+| --- | ---: | ---: | ---: |
+| Cohere Transcribe 2 Nano | 98 ms | 395 ms | 548 Mio |
+| Parakeet Ultra | 125 ms | 430 ms | 745 Mio |
+| Cohere Transcribe 2 | 158 ms | 1 397 ms | 2 302 Mio |
+| Whisper Large v3 Turbo | 235 ms | 5 796 ms | 978 Mio |
+| Qwen3-ASR 1.7B | 357 ms | 2 422 ms | 2 376 Mio |
+| Whisper Large v3 | 361 ms | 8 064 ms | 1 997 Mio |
+| Voxtral Mini 3B | 521 ms | non mesuré | 5 392 Mio |
+
+En continu, Nemotron Streaming 3.5 rend le texte final 40 ms après la fin d’une dictée de 51 secondes, avec 1,5 % d’erreurs par mot. Le premier chargement d’un modèle sur la carte graphique a pris de 2 à 14 secondes en général, et jusqu’à 44 secondes pour les plus lourds pendant que des téléchargements occupaient le disque.
+
+```powershell
+& $app --try-model C:\chemin\modele.gguf gpu fr extrait.wav | Out-Host
+```
 
 ### Transcription en temps réel (1.3.0)
 
@@ -75,4 +95,4 @@ Les flux binaires du worker n’acceptent qu’un échange à la fois. Ne pas la
 
 ## Prompt de reprise
 
-> Reprends HandsFree 1.3.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.
+> Reprends HandsFree 1.4.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.

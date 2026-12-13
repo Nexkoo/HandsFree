@@ -14,12 +14,13 @@ sealed class Capture
     public volatile float Level;
 
     // Whisper works on 30 s windows, so live segments stay just below.
-    public void Reset(bool live)
+    // Continuous models follow the recording themselves, so it stays in one piece.
+    public void Reset(bool live, bool whole = false)
     {
         lock (gate)
         {
             Clear();
-            (min, max) = live ? (8 * Second, 28 * Second) : (120 * Second, 150 * Second);
+            (min, max) = whole ? (int.MaxValue, int.MaxValue) : live ? (8 * Second, 28 * Second) : (120 * Second, 150 * Second);
         }
     }
     public void Add(ReadOnlySpan<byte> data)
@@ -73,6 +74,7 @@ sealed class Capture
     }
     public void Return(byte[] part) { lock (gate) ready.Insert(0, part); }
     public byte[]? Tail(int longerThan) { lock (gate) return buffer.Length > longerThan ? buffer.ToArray() : null; }
+    public byte[]? Since(int start, int atLeast) { lock (gate) return buffer.Length - start >= atLeast ? buffer.GetBuffer()[start..(int)buffer.Length] : null; }
     public List<byte[]> Finish()
     {
         lock (gate)
@@ -168,6 +170,27 @@ partial class MainWindow
         catch (NAudio.MmException e) { Error(e); }
     }
     bool interrupted;
+    NAudio.CoreAudioApi.MMDevice? muted;
+    async Task Mute(WaveInEvent session)
+    {
+        // Let the start sound finish first.
+        if (o.Sounds) await Task.Delay(500);
+        if (recording != session || stopping) return;
+        try
+        {
+            using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            var output = devices.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+            if (output.AudioEndpointVolume.Mute) { output.Dispose(); return; }
+            output.AudioEndpointVolume.Mute = true; muted = output;
+        }
+        catch (COMException) { }
+    }
+    void Unmute()
+    {
+        if (muted == null) return;
+        try { muted.AudioEndpointVolume.Mute = false; muted.Dispose(); } catch (COMException) { }
+        muted = null;
+    }
     int MicIndex()
     {
         if (o.MicName == null && o.Microphone == 0) return -1;

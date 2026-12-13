@@ -1,8 +1,8 @@
 # Feuille de route
 
-La 1.3.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.4.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
-## 1.3.0 — Transcription progressive (implémentée, essais au micro à terminer)
+## 1.3.0 — Transcription progressive (implémentée et essayée au micro)
 
 **Objectif utilisateur.** Voir le texte se former dans une capsule pendant la dictée et réduire l’attente après le relâchement. Le champ cible reçoit une seule insertion finale.
 
@@ -23,15 +23,27 @@ La 1.3.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les section
 - [ ] Comparer la latence finale et le taux d’erreur à la version précédente sur les mêmes extraits. Documenter toute régression et vérifier les modes maintien et bascule en session interactive.
 - [ ] Compiler le paquet 1.3.0, vérifier l’installation et la mise à niveau sur un profil de test, mettre à jour les deux README et le journal.
 
-## Parakeet Ultra sur GPU
+## 1.4.0 — Modèles et langues (implémentée)
 
-Sherpa-ONNX reste sur CPU. La piste à évaluer est [parakeet.cpp](https://github.com/mudler/parakeet.cpp) (MIT), qui publie une bibliothèque Windows Vulkan avec une API C et une conversion GGUF de Parakeet Ultra (CC BY 4.0). Mesurer la vitesse, la VRAM et le taux d’erreur face au CPU. Vérifier ensuite la cohabitation avec le GGML de Whisper dans le worker, la licence et la taille de l’installateur. Garder le repli CPU actuel.
+Catalogue au niveau de Handy, moteur transcribe.cpp sur CPU et Vulkan, une centaine de langues dictées, modèles en continu. Parakeet Ultra utilise désormais la carte graphique. Les anciens moteurs restent pour les fichiers déjà installés. Leur retrait demande l’accord du propriétaire.
 
-## 1.4.0 — Reformulation locale facultative
+## 1.5.0 — Expérience et interface (prochaine étape)
+
+Priorités données par le propriétaire : installation, configuration automatique, téléchargement des modèles, optimisation, direction artistique et réorganisation des écrans.
+
+- Télécharger un modèle sans bloquer la dictée ni l’interface, avec taille, vitesse et reprise visibles.
+- Au premier lancement, proposer directement le modèle conseillé pour la langue et le PC.
+- Mesurer le démarrage, la mémoire au repos et les dictées de plus de 5 minutes.
+
+## Ensuite — Traductions de l’interface
+
+Viser les 30 langues d’interface de Handy, arabe et hébreu de droite à gauche compris, après la refonte des écrans pour ne pas traduire deux fois. Prévoir une relecture par des locuteurs natifs.
+
+## Plus tard — Reformulation locale facultative
 
 Étudier un petit modèle de langage local après la transcription. Commencer par le texte brut et une correction légère avant les profils professionnel, courriel, développement et rédaction de prompts. Comparer mémoire, vitesse, qualité en français et anglais et licence de redistribution. L’utilisateur garde le texte original en cas d’erreur. Le téléchargement est volontaire et le traitement reste hors ligne.
 
-## 1.5.0 — Distribution
+## Plus tard — Distribution
 
 Préparer la signature Windows, la vérification des mises à jour, les tests de migration et de désinstallation et la diffusion des versions. Distinguer compilation locale, automatisation distante, publication GitHub et site public. Faire valider les destinations et la gestion des certificats avant toute opération externe. Tester sur AMD, Intel, NVIDIA et CPU seul.
 

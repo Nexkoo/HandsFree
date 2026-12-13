@@ -36,8 +36,10 @@ partial class MainWindow : Window
     public MainWindow(bool hidden, bool test, bool insertion)
     {
         isTest = test;
-        o = test ? new Options { Shortcut = "Ctrl+Shift+F23" } : Options.Load();
+        o = test ? new Options { Shortcut = "Ctrl+Shift+F23", Speech = Spoken.Auto } : Options.Load();
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HandsFree;component/Buttons.xaml", UriKind.Relative) });
+        hidden |= o.StartHidden && o.Configured;
+        tray.Visible = !o.HideTray;
         if (!test && !o.Configured && !hidden) page = SetupPage;
         engine.Device = o.Device;
         Title = "HandsFree · Nexko"; Width = 930; Height = 745; MinWidth = 720; MinHeight = 530;
@@ -64,7 +66,7 @@ partial class MainWindow : Window
             Bind();
         };
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); } };
-        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); work?.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
+        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
         timer.Tick += Tick;
         Loaded += async (_, _) =>
         {
@@ -75,13 +77,14 @@ partial class MainWindow : Window
                 busy = true;
                 try
                 {
-                    Capture.Check(); await LiveBench.Check(); CheckOverlay(); Corrections.Check(); Measurement.Check();
+                    Capture.Check(); await LiveBench.Check(); CheckOverlay(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
                     {
                         o.English = english; Bind();
                         o.FollowSystem = false; o.Dark = english;
+                        o.Live = english; o.Submit = english ? 1 : 0; o.Memory = english ? 4 : 1; o.Position = english ? 0 : HiddenOverlay;
                         for (page = 0; page <= SetupPage; page++) { Draw(); UpdateLayout(); }
                     }
                     if (Environment.GetEnvironmentVariable("HF_BENCHMARK_TEST") == "1")
@@ -144,6 +147,10 @@ partial class MainWindow : Window
         }
         finally { probe.Close(); }
     }
+    void Open(string path)
+    {
+        try { using var _ = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception e) { Error(e); }
+    }
     void DismissRecovery() { recovery.Clear(); recovery.Visibility = clearRecovery.Visibility = Visibility.Collapsed; }
     void Restore() { Show(); WindowState = WindowState.Normal; Activate(); }
     void Exit() { exiting = true; Close(); }
@@ -203,7 +210,23 @@ partial class MainWindow : Window
         box.Click += (_, _) => { try { change(box.IsChecked == true); Save(); } catch (Exception e) { box.IsChecked = value; Error(e); } };
         pages.Children.Add(box);
     }
-    Model Active => Model.All[o.ModelIndex];
+    static string? ShortcutOf(System.Windows.Input.Key key, System.Windows.Input.ModifierKeys modifiers)
+    {
+        // A global shortcut on a plain key such as Space or Tab would block normal typing everywhere.
+        if ((modifiers & ~System.Windows.Input.ModifierKeys.Shift) == 0 && (key < System.Windows.Input.Key.F1 || key > System.Windows.Input.Key.F24)) return null;
+        if (key is >= System.Windows.Input.Key.LeftShift and <= System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin) return null;
+        try { return new System.Windows.Input.KeyGestureConverter().ConvertToInvariantString(new System.Windows.Input.KeyGesture(key, modifiers)); }
+        catch (Exception e) when (e is NotSupportedException or System.ComponentModel.InvalidEnumArgumentException) { return null; }
+    }
+    static void CheckShortcut()
+    {
+        var both = System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Alt;
+        if (ShortcutOf(System.Windows.Input.Key.Space, both) != "Ctrl+Alt+Space" || ShortcutOf(System.Windows.Input.Key.A, 0) != null || ShortcutOf(System.Windows.Input.Key.LeftCtrl, both) != null || ShortcutOf(System.Windows.Input.Key.Tab, 0) != null || ShortcutOf(System.Windows.Input.Key.Space, System.Windows.Input.ModifierKeys.Shift) != null || ShortcutOf(System.Windows.Input.Key.F9, 0) != "F9")
+            throw new Exception("Shortcut capture");
+        static TimeSpan Ms(int ms) => TimeSpan.FromMilliseconds(ms);
+        if (!StopsOnRelease(0, Ms(50)) || StopsOnRelease(1, Ms(5000)) || StopsOnRelease(2, Ms(200)) || !StopsOnRelease(2, Ms(900))) throw new Exception("Shortcut mode");
+    }
+    Model Active => o.Model;
     void Draw()
     {
         dark = o.FollowSystem ? Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0 : o.Dark;
@@ -239,87 +262,82 @@ partial class MainWindow : Window
         if (page == SetupPage) { Setup(); return; }
         Label(names[page], 30);
         if (page == 0) Dashboard();
-        else if (page == 1)
-        {
-            Label(T("Français et anglais • Téléchargement depuis Hugging Face ou import local.", "French and English • Download from Hugging Face or import locally."));
-            string[] profiles = [T("Rapide", "Fast"), T("Équilibré", "Balanced"), "Ultra", "Turbo", "Parakeet Ultra"];
-            foreach (var m in Model.All)
-            {
-                int i = Array.IndexOf(Model.All, m);
-                var card = Card(m == Active);
-                var actions = new WrapPanel();
-                var header = new DockPanel();
-                DockPanel.SetDock(actions, Dock.Right);
-                header.Children.Add(actions);
-                header.Children.Add(LabelOf(profiles[i] + (i == hw.Recommend(o.Gpu) ? T("   ·   Recommandé", "   ·   Suggested") : ""), 19, Highlight));
-                card.Children.Add(header);
-                card.Children.Add(LabelOf(m.ToString(), 14, Muted));
-                void Buttons(params Button[] items) { foreach (var button in items) actions.Children.Add(button); }
-                if (m.Installed)
-                {
-                    if (m == Active) actions.Children.Add(LabelOf(T("✓  Actif", "✓  Active"), 15, Highlight));
-                    else if (i == 0) Buttons(ButtonOf(T("Activer", "Use"), () => Choose(i)));
-                    else Buttons(ButtonOf(T("Activer", "Use"), () => Choose(i)), ButtonOf(T("Supprimer", "Delete"), () =>
-                    {
-                        if (MessageBox.Show(m + " ?", T("Supprimer", "Delete"), MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                            try { m.Delete(); Draw(); } catch (Exception e) { Error(e); }
-                    }, true));
-                }
-                else Buttons(ButtonOf(T("Télécharger", "Download"), async () => await Install(i, null)),
-                    ButtonOf(T("Importer", "Import"), async () =>
-                    {
-                        if (m.IsParakeet)
-                        {
-                            var folder = new OpenFolderDialog { Title = T("Dossier Parakeet Ultra ONNX INT8", "Parakeet Ultra ONNX INT8 folder") };
-                            if (folder.ShowDialog() == true) await Install(i, folder.FolderName);
-                            return;
-                        }
-                        var dialog = new OpenFileDialog { Filter = "Whisper (*.bin)|*.bin" };
-                        if (dialog.ShowDialog() == true) await Install(i, dialog.FileName);
-                    }, true));
-            }
-        }
+        else if (page == 1) ModelsPage();
         else if (page == 2)
         {
+            void Hint(string fr, string en) => pages.Children.Add(LabelOf(T(fr, en), 14, Muted));
+            Label(T("Dictée", "Dictation"), 19);
             LanguageSelectors();
-            Select("Mode", [T("Maintenir", "Hold"), T("Basculer", "Toggle")], o.Mode, i => o.Mode = i);
-            if (Active.IsParakeet) Label(T("Parakeet Ultra utilise le CPU.", "Parakeet Ultra runs on CPU."));
-            else Select(T("Calcul", "Compute"), ["Auto", "CPU", "GPU · Vulkan"], o.Backend, i => { o.Backend = i; gpuDown = false; Prepare(); });
-            Select(T("Mémoire", "Memory"), [T("Libérer après usage", "Unload after use"), "Auto · 5 min", T("Garder en mémoire", "Keep loaded")], o.Memory, i => { o.Memory = i; Prepare(); });
+            Select(T("Comportement du raccourci", "Shortcut behavior"), [T("Maintenir", "Hold"), T("Basculer", "Toggle"), T("Auto · court ou long", "Auto · tap or hold")], o.Mode, i => o.Mode = i);
             MicSelector();
-            var shortcut = new TextBox { Text = o.Shortcut, Background = CardColor, Foreground = dark ? Brushes.White : Ink, Width = 175, Padding = new(7) };
-            System.Windows.Automation.AutomationProperties.SetName(shortcut, T("Raccourci", "Shortcut"));
+            var shortcut = new TextBox { Text = o.Shortcut, IsReadOnly = true, Background = CardColor, Foreground = dark ? Brushes.White : Ink, Width = 175, Padding = new(7) };
+            System.Windows.Automation.AutomationProperties.SetName(shortcut, T("Raccourci, appuie sur les touches", "Shortcut, press the keys"));
+            shortcut.PreviewKeyDown += (_, e) =>
+            {
+                if (ShortcutOf(e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key, System.Windows.Input.Keyboard.Modifiers) is not string keys) return;
+                shortcut.Text = keys; e.Handled = true;
+            };
             Row(shortcut, ButtonOf(T("Définir le raccourci", "Set shortcut"), () =>
             {
                 int vk = Desktop.Bind(handle, shortcut.Text);
                 if (vk == 0) { Bind(); status.Text = T("Combinaison indisponible", "Shortcut unavailable"); return; }
                 o.Shortcut = shortcut.Text; Bind(); Save();
             }));
-            Label(T("Temps réel", "Real time"), 19);
+            Hint("Clique dans le champ, appuie sur les touches, puis valide. Échap annule toujours une dictée en cours.", "Click the field, press the keys, then confirm. Esc always cancels a running dictation.");
+
+            Label(T("Transcription", "Transcription"), 19);
+            if (Active.CpuOnly) Label(T("Ce modèle utilise le CPU.", "This model runs on CPU."));
+            else Select(T("Calcul", "Compute"), ["Auto", "CPU", "GPU · Vulkan"], o.Backend, i => { o.Backend = i; gpuDown = false; Prepare(); });
+            int[] unload = [0, 1, 3, 4, 2];
+            Select(T("Décharger le modèle", "Unload the model"), [T("Après chaque dictée", "After each dictation"), T("Après 5 minutes", "After 5 minutes"), T("Après 15 minutes", "After 15 minutes"), T("Après 1 heure", "After 1 hour"), T("Jamais", "Never")],
+                Array.IndexOf(unload, o.Memory), i => { o.Memory = unload[i]; Prepare(); });
             Check(T("Transcrire pendant que je parle", "Transcribe while I speak"), o.Live, b => { o.Live = b; Dispatcher.InvokeAsync(Draw); });
-            pages.Children.Add(LabelOf(T("Réduit l’attente après les dictées de plus de 8 secondes environ. Sollicite davantage le processeur ou la carte graphique.",
-                "Shortens the wait after dictations longer than about 8 seconds. Uses more CPU or GPU power."), 14, Muted));
-            if (o.Live)
+            Hint("Réduit l’attente après les dictées de plus de 8 secondes environ. Sollicite davantage le processeur ou la carte graphique.",
+                "Shortens the wait after dictations longer than about 8 seconds. Uses more CPU or GPU power.");
+            Check(T("Retirer les hésitations   ·   euh, hum, um…", "Remove fillers   ·   uh, um, hmm…"), o.Corrections.Fillers, b => o.Corrections.Fillers = b);
+            Row(ButtonOf(T("Mes mots personnalisés", "My custom words") + $"   ·   {o.Corrections.Words.Count + o.Corrections.Terms.Count}", () => Navigate(4), true));
+
+            Label(T("Sortie", "Output"), 19);
+            Select(T("Écriture du texte", "Text entry"), [T("Progressive · 0,4 s max", "Progressive · 0.4 s max"), T("Collage direct", "Instant paste"), T("Frappe seule", "Typing only")], o.Paste ? 1 : o.TypeOnly ? 2 : 0, i => { o.Paste = i == 1; o.TypeOnly = i == 2; });
+            Hint("Les deux premiers choix utilisent brièvement le presse-papiers (Ctrl+V), seulement pour les textes longs en mode progressif. Choisis « Frappe seule » pour l’éviter, ou si l’application n’accepte pas Ctrl+V.",
+                "The first two briefly use the clipboard (Ctrl+V), only for long text in progressive mode. Choose Typing only to avoid it, or if the app does not accept Ctrl+V.");
+            Select(T("Envoi automatique", "Send automatically"), [T("Désactivé", "Off"), T("Entrée", "Enter"), T("Ctrl + Entrée", "Ctrl + Enter")], o.Submit, i => { o.Submit = i; Dispatcher.InvokeAsync(Draw); });
+            if (o.Submit != 0) Hint("Le message part dès que le texte est écrit, sans relecture.", "The message is sent as soon as the text is written, without review.");
+            Check(T("Ajouter une espace à la fin", "Add a trailing space"), o.TrailingSpace, b => o.TrailingSpace = b);
+            Check(T("Garder le texte dans le presse-papiers", "Keep the text in the clipboard"), o.CopyResult, b => o.CopyResult = b);
+
+            Label(T("Capsule et apparence", "Overlay and appearance"), 19);
+            Select(T("Capsule", "Overlay"), [T("En bas", "Bottom"), T("En haut", "Top"), T("Au centre", "Center"), T("Masquée", "Hidden")], o.Position, i => { o.Position = i; Dispatcher.InvokeAsync(Draw); });
+            if (o.Live && o.Position != HiddenOverlay)
             {
                 Check(T("Afficher le texte dans la capsule", "Show the text in the overlay"), o.Preview, b => o.Preview = b);
-                pages.Children.Add(LabelOf(T("La capsule est alors masquée dans les captures et les partages d’écran. Le champ reçoit toujours le texte une seule fois, à la fin.",
-                    "The overlay is then hidden from screenshots and screen sharing. The field still receives the text once, at the end."), 14, Muted));
+                Hint("La capsule est alors masquée dans les captures et les partages d’écran. Le champ reçoit toujours le texte une seule fois, à la fin.",
+                    "The overlay is then hidden from screenshots and screen sharing. The field still receives the text once, at the end.");
             }
-            Label(T("Apparence et sons", "Appearance and sounds"), 19);
             Select(T("Thème", "Theme"), [T("Système", "System"), T("Clair", "Light"), T("Sombre", "Dark")], o.FollowSystem ? 0 : o.Dark ? 2 : 1, i =>
             {
                 o.FollowSystem = i == 0; o.Dark = i == 2; Dispatcher.InvokeAsync(Draw);
             });
-            Select(T("Position de la capsule", "Overlay position"), [T("Bas", "Bottom"), T("Haut", "Top"), T("Centre", "Center")], o.Position, i => o.Position = i);
             Check(T("Sons de début et de fin", "Start and stop sounds"), o.Sounds, b => o.Sounds = b);
-            Select(T("Écriture du texte", "Text entry"), [T("Progressive · 0,4 s max", "Progressive · 0.4 s max"), T("Collage direct", "Instant paste"), T("Frappe seule", "Typing only")], o.Paste ? 1 : o.TypeOnly ? 2 : 0, i => { o.Paste = i == 1; o.TypeOnly = i == 2; });
-            pages.Children.Add(LabelOf(T("Les deux premiers choix utilisent brièvement le presse-papiers (Ctrl+V), seulement pour les textes longs en mode progressif. Choisis « Frappe seule » pour l’éviter, ou si l’application n’accepte pas Ctrl+V.",
-                "The first two briefly use the clipboard (Ctrl+V), only for long text in progressive mode. Choose Typing only to avoid it, or if the app does not accept Ctrl+V."), 14, Muted));
+            Check(T("Couper le son du PC pendant l’enregistrement", "Mute the PC while recording"), o.MuteOutput, b => o.MuteOutput = b);
+
+            Label("Application", 19);
             Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, b =>
             {
                 using var key = Registry.CurrentUser.CreateSubKey(Startup);
                 if (b) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
             });
+            Check(T("Démarrer masqué", "Start hidden"), o.StartHidden, b => o.StartHidden = b);
+            Check(T("Afficher l’icône près de l’horloge", "Show the icon near the clock"), !o.HideTray, b => { o.HideTray = !b; tray.Visible = b; });
+            Hint("Au démarrage de Windows, HandsFree reste toujours masqué. Pour rouvrir cette fenêtre, relance HandsFree depuis le menu Démarrer.",
+                "HandsFree always stays hidden when Windows starts. To reopen this window, launch HandsFree again from the Start menu.");
+
+            Label(T("À propos", "About"), 19);
+            Label($"HandsFree {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}   ·   Nexko   ·   MIT");
+            Row(ButtonOf(T("Code source sur GitHub", "Source code on GitHub"), () => Open("https://github.com/Nexkoo/HandsFree"), true),
+                ButtonOf(T("Ouvrir le dossier des données", "Open the data folder"), () => Open(Model.Root), true));
+            Hint("Merci à Handy (CJ Pais) pour le catalogue de modèles et transcribe.cpp, à whisper.cpp et ggml (Georgi Gerganov), Whisper.net, Silero VAD, Sherpa-ONNX, NAudio et aux auteurs des modèles. HandsFree n’écrit aucun journal.",
+                "Thanks to Handy (CJ Pais) for the model catalog and transcribe.cpp, whisper.cpp and ggml (Georgi Gerganov), Whisper.net, Silero VAD, Sherpa-ONNX, NAudio and the model authors. HandsFree writes no log files.");
         }
         else if (page == 4) DictionaryPage();
         else if (page == 5) ComparisonPage();
@@ -336,9 +354,9 @@ partial class MainWindow : Window
         }
     }
     static string[] History() => File.Exists(Options.Journal) ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(Options.Journal)) ?? [] : [];
-    void Choose(int i)
+    void Choose(Model m)
     {
-        engine.Dispose(); gpuDown = false; o.ModelIndex = i; o.Benchmark = null; Save(); Draw(); status.Text = Active.ToString();
+        engine.Dispose(); gpuDown = false; o.ModelId = m.Id; o.Benchmark = null; Save(); Draw(); status.Text = Active.ToString();
         Dispatcher.InvokeAsync(async () => await Benchmark());
     }
 }

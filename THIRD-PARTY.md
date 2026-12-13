@@ -9,3 +9,7 @@ Optional Parakeet Ultra weights are derived from NVIDIA Parakeet TDT 0.6B v3, po
 - [NVIDIA original](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 - [Moondream Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra)
 - [ONNX conversion and checksums](https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/tree/f7bc472677ff70be95cdb0ef9df509fee6f5ec0b)
+
+transcribe.cpp 0.6.0 (The transcribe.cpp authors) is distributed under MIT and includes ggml (The ggml authors), miniz and Silero VAD. The notices are in `transcribe\licenses`. Catalog.json is derived from the model catalog of [Handy](https://github.com/cjpais/Handy) 0.10.3 (Copyright (c) 2025 CJ Pais, MIT), including its published error rates and speeds.
+
+Catalog models are downloaded on demand from the [handy-computer](https://huggingface.co/handy-computer) GGUF conversions and are not redistributed with HandsFree. Each one keeps the license of its author, shown and linked on its card: CC BY 4.0 and CC BY-SA 4.0 (attribution to NVIDIA, Moondream and the other authors named on the model page), Apache 2.0, MIT, NVIDIA Open Model License, OpenMDW 1.1, FunASR Model License, Moonshine Community License and Health AI Developer Foundations.

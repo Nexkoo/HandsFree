@@ -5,12 +5,14 @@ partial class MainWindow
     bool gpuDown;
     Live? live;
     // A failed GPU stays off until the app restarts, the compute setting changes or a new test runs.
-    bool UseGpu => !gpuDown && !Active.IsParakeet && (o.Backend == 2 || (o.Backend == 0 && o.Gpu));
+    bool UseGpu => !gpuDown && !Active.CpuOnly && (o.Backend == 2 || (o.Backend == 0 && o.Gpu));
+    // Automatic also covers a language the active model does not know.
+    string Speech => Active.CpuOnly || Spoken.Match(Active, o.Speech ?? Spoken.Auto) == null ? Spoken.Auto : o.Speech!;
     WaveInEvent? recording;
     CancellationTokenSource? work;
     DateTime started, unloadAt = DateTime.MaxValue;
     Desktop.Target target;
-    bool stopping;
+    bool stopping, released;
     readonly Button cancel = new() { HorizontalAlignment = HorizontalAlignment.Right, Padding = new(10, 4, 10, 4), Visibility = Visibility.Collapsed };
 
     void Begin(string message)
@@ -32,15 +34,14 @@ partial class MainWindow
         if (overlay.IsVisible) EndOverlay();
         if (hotkey == 0) status.Text = T("Raccourci indisponible • Réglages", "Shortcut unavailable • Settings");
     }
-    async Task Install(int index, string? path)
+    async Task Install(Model m, string? path)
     {
         if (busy) return;
         Begin("…");
         try
         {
-            var m = Model.All[index];
-            await m.Install(path, new Progress<int>(p => status.Text = m.Id + "   ·   " + p + " %"), work!.Token);
-            Choose(index);
+            await m.Install(path, new Progress<int>(p => status.Text = m.Name + "   ·   " + p + " %"), work!.Token);
+            Choose(m);
         }
         catch (Exception e) { Error(e); }
         finally { Finish(); }
@@ -49,6 +50,7 @@ partial class MainWindow
     {
         if (busy) return;
         Begin(T("Test local sur un extrait anglais…", "Testing with a local English sample…"));
+        bool english = Spoken.Match(Active, "en") != null;
         try
         {
             gpuDown = false;
@@ -56,16 +58,18 @@ partial class MainWindow
             var sample = Engine.Sample();
             async Task<Result> Measure(bool gpu)
             {
-                Task<Result> Run() => engine.Run(Active.FileName, gpu, "en", sample, token);
-                await Run();
+                Task<Result> Run() => engine.Run(Active.FileName, gpu, english ? "en" : Spoken.Auto, sample, token);
                 var result = await Run();
-                if (!result.Text.Contains("country", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Benchmark");
+                // The first run includes one-time preparation, which no longer matters on a very slow engine.
+                if (result.Ms < 15000) result = await Run();
+                // A model made for other languages is only timed on this clip.
+                if (english && !result.Text.Contains("country", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Benchmark");
                 return result;
             }
-            status.Text = "CPU · " + Active.Id;
+            status.Text = "CPU · " + Active.Name;
             var cpu = await Measure(false);
             Result? gpu = null;
-            string[] cards = Active.IsParakeet ? [] : await Engine.Adapters(token);
+            string[] cards = Active.CpuOnly ? [] : await Engine.Adapters(token);
             int best = 0;
             for (int i = 0; i < cards.Length; i++)
             {
@@ -81,14 +85,14 @@ partial class MainWindow
             }
             token.ThrowIfCancellationRequested();
             o.SkippedTest = false;
-            // Parakeet runs on CPU only. Keep what is known about the graphics card for Whisper.
-            if (!Active.IsParakeet)
+            // This model runs on CPU only. Keep what is known about the graphics card for the others.
+            if (!Active.CpuOnly)
             {
                 o.Device = best; o.Adapter = gpu == null ? null : cards[best];
                 o.Gpu = gpu != null && gpu.Ms < cpu.Ms;
             }
             string Info(Result? r) => r == null ? "—" : $"{r.Ms} ms · {r.Memory >> 20} MiB RAM" + (r.Dedicated is long v ? $" · {v >> 20} MiB VRAM" : "");
-            o.Benchmark = $"CPU   {Info(cpu)}" + (Active.IsParakeet ? "" : $"\nVulkan   {Info(gpu)}");
+            o.Benchmark = $"CPU   {Info(cpu)}" + (Active.CpuOnly ? "" : $"\nVulkan   {Info(gpu)}");
             Save(); Draw(); status.Text = T("Test terminé", "Test complete");
         }
         catch (Exception e) { Error(e); }
@@ -98,7 +102,7 @@ partial class MainWindow
     {
         engine.Device = o.Device;
         if (o.Memory == 0 || exiting) { engine.Dispose(); return; }
-        try { engine.Prepare(Active.FileName, UseGpu); unloadAt = DateTime.Now.AddMinutes(5); }
+        try { engine.Prepare(Active.FileName, UseGpu); unloadAt = DateTime.Now.AddMinutes(o.IdleMinutes); }
         catch (Exception e) { Error(e); }
     }
     nint Hook(nint hwnd, int message, nint w, nint l, ref bool handled)
@@ -112,7 +116,7 @@ partial class MainWindow
         else if (w == 1)
         {
             if (!busy) { if (page == SetupPage) Restore(); else Start(); }
-            else if (o.Mode == 1 && recording != null) Stop();
+            else if (recording != null && (o.Mode == 1 || (o.Mode == 2 && released))) Stop();
         }
         return 0;
     }
@@ -122,18 +126,22 @@ partial class MainWindow
         if (recording != null) Stop();
         work?.Cancel();
     }
+    static bool StopsOnRelease(int mode, TimeSpan held) => mode == 0 || (mode == 2 && held.TotalMilliseconds >= 400);
     void Tick(object? sender, EventArgs args)
     {
         if (recording != null)
         {
             var elapsed = DateTime.Now - started;
             UpdateOverlay(elapsed);
-            if ((o.Mode == 0 && !Desktop.Down(hotkey)) || elapsed.TotalMinutes >= 60) Stop();
+            bool up = !released && !Desktop.Down(hotkey);
+            released |= up;
+            // In automatic mode a long press ends on release, a short one waits for the next press.
+            if ((up && StopsOnRelease(o.Mode, elapsed)) || elapsed.TotalMinutes >= 60) Stop();
         }
         else if (!busy)
         {
             if (!overlay.IsVisible) timer.Interval = TimeSpan.FromSeconds(2);
-            if (o.Memory == 1 && DateTime.Now > unloadAt) { engine.Dispose(); unloadAt = DateTime.MaxValue; }
+            if (o.Unloads && DateTime.Now > unloadAt) { engine.Dispose(); unloadAt = DateTime.MaxValue; }
         }
     }
     void Start()
@@ -143,7 +151,7 @@ partial class MainWindow
         Begin(T("Écoute…", "Listening…"));
 
         if (!Desktop.Escape(handle)) status.Text = T("Échap indisponible • bouton Annuler", "Esc unavailable • use Cancel");
-        audio.Reset(o.Live); interrupted = stopping = false; started = DateTime.Now;
+        audio.Reset(o.Live, o.Live && Active.Streams); interrupted = stopping = released = false; started = DateTime.Now;
         try
         {
             recording = new WaveInEvent { DeviceNumber = MicIndex(), WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
@@ -152,13 +160,15 @@ partial class MainWindow
             recording.StartRecording();
             ShowOverlay();
             if (o.Sounds) System.Media.SystemSounds.Asterisk.Play();
+            if (o.MuteOutput) _ = Mute(recording);
             Prepare();
-            live = new(audio, Recognize, new[] { "auto", "fr", "en" }[o.Language], $"{Active.Id}|{UseGpu}|{o.Device}", Active.IsParakeet, work!.Token);
+            live = new(audio, Recognize, Speech, $"{Active.Id}|{UseGpu}|{o.Device}", Active.Linear, work!.Token);
             if (!o.Live) return;
             engine.Yield(true);
-            live.Start(o.Preview ? ShowText : null, UseGpu || Active.IsParakeet || o.ModelIndex == 0 ? 0 : double.MaxValue);
+            live.Start(o.Preview && o.Position != HiddenOverlay ? ShowText : null,
+                UseGpu || Active == Model.All[0] ? 0 : Active.Linear && Active.Cpu > 0 ? 1000 / Active.Cpu : double.MaxValue, Active.Streams);
         }
-        catch (Exception e) { recording?.Dispose(); recording = null; Error(e); Finish(); tray.ShowBalloonTip(3000, "HandsFree", status.Text, System.Windows.Forms.ToolTipIcon.Error); }
+        catch (Exception e) { recording?.Dispose(); recording = null; Unmute(); Error(e); Finish(); tray.ShowBalloonTip(3000, "HandsFree", status.Text, System.Windows.Forms.ToolTipIcon.Error); if (o.HideTray) Restore(); }
     }
     void Stop()
     {
@@ -167,13 +177,15 @@ partial class MainWindow
         live?.Release(); engine.Yield(false);
         try { recording?.StopRecording(); } catch (Exception e) { _ = Complete(e); }
     }
-    async Task<Result> Recognize(byte[] pcm, string lang)
+    async Task<Result> Recognize(byte[] pcm, string lang, Flow flow)
     {
         var token = work!.Token;
-        try { return await engine.Run(Active.FileName, UseGpu, lang, pcm, token, o.Corrections.Hint()); }
+        try { return await engine.Run(Active.FileName, UseGpu, lang, pcm, token, o.Corrections.Hint(), flow); }
         catch (Exception) when (UseGpu && !token.IsCancellationRequested)
         {
             gpuDown = true;
+            // The text so far is lost with the engine. Live sends the whole recording again.
+            if (flow != Flow.None) throw;
             if (recording == null) bubble.Text = T("Nouvel essai sur CPU", "Retrying on CPU");
             return await engine.Run(Active.FileName, false, lang, pcm, token, o.Corrections.Hint());
         }
@@ -181,7 +193,7 @@ partial class MainWindow
     async Task Complete(Exception? failure)
     {
         if (recording == null) return;
-        recording.Dispose(); recording = null;
+        recording.Dispose(); recording = null; Unmute();
         wave.Visibility = Visibility.Collapsed;
         if (o.Sounds) System.Media.SystemSounds.Beep.Play();
         string pending = "";
@@ -198,14 +210,17 @@ partial class MainWindow
             }
             finally { pending = live!.Text; }
             if (live.Segments == 0) throw failure ?? new OperationCanceledException();
-            pending = o.Corrections.Apply(pending);
+            pending = o.Corrections.Apply(pending, live.Heard);
             if (failure != null || interrupted) throw new IOException(T("Microphone interrompu", "Microphone interrupted"), failure);
             var transcription = pending;
             long ms = sw.ElapsedMilliseconds;
             if (pending.Length == 0) { status.Text = bubble.Text = T("Aucune voix détectée", "No speech detected"); return; }
-            await Desktop.Insert(target, pending, o.Paste ? Insertion.Paste : o.TypeOnly ? Insertion.Type : Insertion.Fast, work!.Token);
+            await Desktop.Insert(target, o.TrailingSpace && o.Submit == 0 ? pending + " " : pending, o.Paste ? Insertion.Paste : o.TypeOnly ? Insertion.Type : Insertion.Fast, work!.Token);
             pending = "";
+            // The text is already in the field. Nothing below may report the dictation as failed.
+            bool extras = (o.Submit == 0 || Desktop.Submit(target, o.Submit == 2)) & (!o.CopyResult || Desktop.Copy(transcription));
             status.Text = bubble.Text = $"✓   {(UseGpu ? "Vulkan" : "CPU")}   ·   {ms} ms";
+            if (!extras) status.Text += "   ·   " + T("envoi ou copie impossible", "could not send or copy");
             if (o.History)
             {
                 Options.Write(Options.Journal, new[] { $"{DateTime.Now:g}   {transcription}" }.Concat(History()).Take(100).ToArray());
@@ -230,7 +245,7 @@ partial class MainWindow
         {
             audio.Clear(); live = null;
             if (o.Memory == 0) engine.Dispose();
-            unloadAt = DateTime.Now.AddMinutes(5); Finish();
+            unloadAt = DateTime.Now.AddMinutes(o.IdleMinutes); Finish();
         }
     }
 }

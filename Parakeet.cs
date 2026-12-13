@@ -84,6 +84,18 @@ static class Parakeet
     public static string Decode(OfflineRecognizer recognizer, float[] samples, int start, int end)
     {
         var words = new System.Collections.Generic.List<string>();
+        foreach (var (from, to) in Pieces(samples, start, end))
+        {
+            using var stream = recognizer.CreateStream();
+            stream.AcceptWaveform(16000, samples[from..to]);
+            recognizer.Decode(stream);
+            string text = stream.Result.Text.Trim();
+            if (text.Length > 0) words.Add(text);
+        }
+        return string.Join(" ", words);
+    }
+    public static System.Collections.Generic.IEnumerable<(int From, int To)> Pieces(float[] samples, int start, int end)
+    {
         while (start < end)
         {
             int stop = Math.Min(end, start + 30 * 16000);
@@ -98,13 +110,8 @@ static class Parakeet
                     if (energy <= best) { stop = pos + 800; best = energy; }
                 }
             }
-            using var stream = recognizer.CreateStream();
-            stream.AcceptWaveform(16000, samples[start..stop]);
-            recognizer.Decode(stream);
-            string text = stream.Result.Text.Trim();
-            if (text.Length > 0) words.Add(text);
+            yield return (start, stop);
             start = stop;
         }
-        return string.Join(" ", words);
     }
 }

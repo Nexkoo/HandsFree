@@ -60,6 +60,25 @@ static class Desktop
         if (target.Window == 0 || Current() != target || SendInput(keys.Length, keys, 40) != keys.Length)
             throw new InvalidOperationException("Insertion / focus");
     }
+    public static bool Submit(Target target, bool ctrl)
+    {
+        var enter = new Input[] { new() { type = 1, key = 13 }, new() { type = 1, key = 13, flags = 2 } };
+        try { Send(target, ctrl ? [new() { type = 1, key = 17 }, .. enter, new() { type = 1, key = 17, flags = 2 }] : enter); return true; }
+        catch (InvalidOperationException) { return false; }
+    }
+    static DataObject Private(string text)
+    {
+        var data = new DataObject();
+        data.SetText(text);
+        data.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
+        data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]));
+        return data;
+    }
+    public static bool Copy(string text)
+    {
+        try { Clipboard.SetDataObject(Private(text), true); return true; }
+        catch (ExternalException) { return false; }
+    }
     public static async Task Insert(Target target, string text, Insertion mode, CancellationToken cancel)
     {
         for (int i = 0; i < 100 && new[] { 16, 17, 18, 91, 92 }.Any(Down); i++) await Task.Delay(20);
@@ -96,10 +115,7 @@ static class Desktop
         }
         // Content that cannot be restored must not be lost. Typing is slower but safe.
         catch (Exception) when (mode == Insertion.Fast) { Type(text); return; }
-        var data = new DataObject();
-        data.SetText(text[head..]);
-        data.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
-        data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]));
+        var data = Private(text[head..]);
         if (GetClipboardSequenceNumber() != initial) throw new InvalidOperationException("Clipboard");
         if (head > 0) await TypeOver(text[..head]);
         Clipboard.SetDataObject(data, false);
