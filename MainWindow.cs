@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 
 partial class MainWindow : Window
 {
+    const int SetupPage = 6;
     const string Startup = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly Options o;
     readonly Hardware hw = Hardware.Read();
@@ -37,7 +38,7 @@ partial class MainWindow : Window
         isTest = test;
         o = test ? new Options { Shortcut = "Ctrl+Shift+F23" } : Options.Load();
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HandsFree;component/Buttons.xaml", UriKind.Relative) });
-        if (!test && !o.Configured && !hidden) page = 4;
+        if (!test && !o.Configured && !hidden) page = SetupPage;
         engine.Device = o.Device;
         Title = "HandsFree · Nexko"; Width = 930; Height = 745; MinWidth = 720; MinHeight = 530;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; FontFamily = new("Segoe UI"); FontSize = 15;
@@ -45,7 +46,8 @@ partial class MainWindow : Window
         var root = new DockPanel();
         Content = root;
         var side = new Border { Width = 205, Background = Ink, Padding = new(16, 26, 16, 12), Child = menu };
-        DockPanel.SetDock(side, Dock.Left); root.Children.Add(side);
+        var nav = new ScrollViewer { Content = side, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Background = Ink };
+        DockPanel.SetDock(nav, Dock.Left); root.Children.Add(nav);
         cancel.Click += (_, _) => Cancel();
         clearRecovery = ButtonOf(T("Effacer le texte récupéré", "Dismiss recovered text"), DismissRecovery);
         clearRecovery.Visibility = Visibility.Collapsed;
@@ -73,14 +75,14 @@ partial class MainWindow : Window
                 busy = true;
                 try
                 {
-                    Capture.Check();
+                    Capture.Check(); Corrections.Check(); Measurement.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
                     {
                         o.English = english; Bind();
                         o.FollowSystem = false; o.Dark = english;
-                        for (page = 0; page <= 4; page++) { Draw(); UpdateLayout(); }
+                        for (page = 0; page <= SetupPage; page++) { Draw(); UpdateLayout(); }
                     }
                     if (Environment.GetEnvironmentVariable("HF_BENCHMARK_TEST") == "1")
                     {
@@ -88,13 +90,20 @@ partial class MainWindow : Window
                         if (o.Benchmark == null) throw new Exception(status.Text);
                         Console.WriteLine(o.Benchmark + " · " + o.Adapter);
                     }
+                    if (Environment.GetEnvironmentVariable("HF_COMPARE_TEST") == "1")
+                    {
+                        busy = false; page = 5; await Compare();
+                        foreach (var entry in scores) Console.WriteLine($"{entry.Name} {entry.Backend} {entry.Ms} ms WER {entry.Error:P1}");
+                        foreach (var error in failures) Console.WriteLine(error);
+                        if (scores.Count < 1 || scores.Any(m => m.Error == null) || !scores.Any(m => m.Backend == "CPU" && m.Error < 0.4)) throw new Exception("Comparison");
+                    }
                     if (insertion) await CheckInsertion();
                     Console.WriteLine("WPF / hotkey / FR / EN OK");
                     Exit();
                 }
                 catch (Exception e) { Console.Error.WriteLine(e); exiting = true; Application.Current.Shutdown(1); }
             }
-            else if (page != 4)
+            else if (page != SetupPage)
             {
                 if (o.Benchmark != null && !o.Benchmark.Contains("MiB RAM")) o.Benchmark = null;
                 if (o.Configured && o.Benchmark == null && !hidden && !o.SkippedTest) await Benchmark();
@@ -195,12 +204,12 @@ partial class MainWindow : Window
         menu.Children.Clear(); pages.Children.Clear();
         menu.Children.Add(LabelOf("◉  HandsFree", 22, Mint));
         menu.Children.Add(LabelOf($"NEXKO    /    {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}\n", 12, Brushes.LightGray));
-        string[] names = [T("Dictée", "Dictation"), T("Modèles", "Models"), T("Réglages", "Settings"), T("Historique", "History")];
-        for (int i = 0; page != 4 && i < names.Length; i++)
+        string[] names = [T("Dictée", "Dictation"), T("Modèles", "Models"), T("Réglages", "Settings"), T("Historique", "History"), T("Dictionnaire", "Dictionary"), T("Comparer", "Compare")];
+        for (int i = 0; page != SetupPage && i < names.Length; i++)
         {
             int n = i;
             var item = ButtonOf(names[n], () => Navigate(n), n != page);
-            string[] glyphs = ["\uE720", "\uE7B8", "\uE713", "\uE81C"];
+            string[] glyphs = ["\uE720", "\uE7B8", "\uE713", "\uE81C", "\uE82D", "\uE9D2"];
             item.Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -217,13 +226,13 @@ partial class MainWindow : Window
         tray.ContextMenuStrip = new();
         tray.ContextMenuStrip.Items.Add(T("Ouvrir", "Open"), null, (_, _) => Restore());
         tray.ContextMenuStrip.Items.Add(T("Quitter", "Quit"), null, (_, _) => Exit());
-        if (page == 4) { Setup(); return; }
+        if (page == SetupPage) { Setup(); return; }
         Label(names[page], 30);
         if (page == 0) Dashboard();
         else if (page == 1)
         {
             Label(T("Français et anglais • Téléchargement depuis Hugging Face ou import local.", "French and English • Download from Hugging Face or import locally."));
-            string[] profiles = [T("Rapide", "Fast"), T("Équilibré", "Balanced"), "Ultra", "Turbo"];
+            string[] profiles = [T("Rapide", "Fast"), T("Équilibré", "Balanced"), "Ultra", "Turbo", "Parakeet Ultra"];
             foreach (var m in Model.All)
             {
                 int i = Array.IndexOf(Model.All, m);
@@ -236,19 +245,25 @@ partial class MainWindow : Window
                 card.Children.Add(header);
                 card.Children.Add(LabelOf(m.ToString(), 14, Muted));
                 void Buttons(params Button[] items) { foreach (var button in items) actions.Children.Add(button); }
-                if (File.Exists(m.FileName))
+                if (m.Installed)
                 {
                     if (m == Active) actions.Children.Add(LabelOf(T("✓  Actif", "✓  Active"), 15, Highlight));
                     else if (i == 0) Buttons(ButtonOf(T("Activer", "Use"), () => Choose(i)));
                     else Buttons(ButtonOf(T("Activer", "Use"), () => Choose(i)), ButtonOf(T("Supprimer", "Delete"), () =>
                     {
                         if (MessageBox.Show(m + " ?", T("Supprimer", "Delete"), MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                            try { File.Delete(m.FileName); Draw(); } catch (Exception e) { Error(e); }
+                            try { m.Delete(); Draw(); } catch (Exception e) { Error(e); }
                     }, true));
                 }
                 else Buttons(ButtonOf(T("Télécharger", "Download"), async () => await Install(i, null)),
                     ButtonOf(T("Importer", "Import"), async () =>
                     {
+                        if (m.IsParakeet)
+                        {
+                            var folder = new OpenFolderDialog { Title = T("Dossier Parakeet Ultra ONNX INT8", "Parakeet Ultra ONNX INT8 folder") };
+                            if (folder.ShowDialog() == true) await Install(i, folder.FolderName);
+                            return;
+                        }
                         var dialog = new OpenFileDialog { Filter = "Whisper (*.bin)|*.bin" };
                         if (dialog.ShowDialog() == true) await Install(i, dialog.FileName);
                     }, true));
@@ -258,7 +273,8 @@ partial class MainWindow : Window
         {
             LanguageSelectors();
             Select("Mode", [T("Maintenir", "Hold"), T("Basculer", "Toggle")], o.Mode, i => o.Mode = i);
-            Select(T("Calcul", "Compute"), ["Auto", "CPU", "GPU · Vulkan"], o.Backend, i => { o.Backend = i; Prepare(); });
+            if (Active.IsParakeet) Label(T("Parakeet Ultra utilise le CPU.", "Parakeet Ultra runs on CPU."));
+            else Select(T("Calcul", "Compute"), ["Auto", "CPU", "GPU · Vulkan"], o.Backend, i => { o.Backend = i; Prepare(); });
             Select(T("Mémoire", "Memory"), [T("Libérer après usage", "Unload after use"), "Auto · 5 min", T("Garder en mémoire", "Keep loaded")], o.Memory, i => { o.Memory = i; Prepare(); });
             MicSelector();
             var shortcut = new TextBox { Text = o.Shortcut, Background = CardColor, Foreground = dark ? Brushes.White : Ink, Width = 175, Padding = new(7) };
@@ -283,6 +299,8 @@ partial class MainWindow : Window
                 if (b) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
             });
         }
+        else if (page == 4) DictionaryPage();
+        else if (page == 5) ComparisonPage();
         else
         {
             Check(T("Conserver les 100 dernières dictées sur ce PC (texte en clair)", "Keep the last 100 dictations on this PC (plain text)"), o.History, b => o.History = b);

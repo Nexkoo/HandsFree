@@ -1,14 +1,32 @@
-# HandsFree 1.1.0
+# HandsFree 1.2.0
 
 Dictée locale en français et en anglais pour Windows 11 x64. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et whisper.cpp via Whisper.net.
 
+Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[architecture](ARCHITECTURE.md), la [feuille de route](ROADMAP.md) et l’[historique des versions](CHANGELOG.md).
+
 ## Première utilisation
 
-1. Lancer `dist\HandsFree-1.1.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
+1. Lancer `dist\HandsFree-1.2.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
 2. Ouvrir HandsFree depuis le menu Démarrer. Sur une première installation, sélectionner la langue et le micro, puis choisir **Tester et commencer** ou **Commencer sans test**. Une mise à niveau conserve les préférences et peut relancer le test sur un extrait fourni, sans activer le micro.
 3. Placer le curseur dans le Bloc-notes. Maintenir **Ctrl + Alt + Espace**, parler, puis relâcher les touches. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
-4. Ouvrir Réglages pour changer de micro, imposer le français ou l’anglais, régler le thème ou choisir le mode bascule. En mode bascule, un appui lance la dictée et le suivant l’arrête. Pour changer le raccourci, saisir par exemple `Ctrl+Shift+F9` puis valider.
+4. Ouvrir Réglages pour changer de micro, régler le thème ou choisir le mode bascule. Avec Whisper, on peut aussi imposer le français ou l’anglais. En mode bascule, un appui lance la dictée et le suivant l’arrête. Pour changer le raccourci, saisir par exemple `Ctrl+Shift+F9` puis valider.
 5. Fermer la fenêtre réduit HandsFree dans la zone de notification. Utiliser **Quitter** avant une mise à jour ou une désinstallation.
+
+## Dictionnaire et corrections en 1.2.0
+
+Dans **Dictionnaire**, saisir par exemple `next co` et `Nexko`, puis **Ajouter**. La liste permet de modifier et de retirer les règles. Tester la phrase dans **Aperçu local**. Les corrections s’appliquent après reconnaissance, avant l’insertion et l’historique. Elles fonctionnent avec Whisper et Parakeet. La casse du texte reconnu est ignorée. La correspondance la plus longue est prioritaire et une règle personnelle remplace la règle technique identique. Le texte de remplacement est littéral.
+
+Trois options indépendantes sont désactivées par défaut. Le vocabulaire technique rétablit par exemple GitHub, TypeScript ou C#. Le nettoyage retire les hésitations isolées comme « euh » et « um ». La typographie française ajuste l’espace des guillemets et des signes doubles. Ces règles s’appliquent à toutes les langues quand elles sont activées. Désactiver le nettoyage pour la transcription mot à mot ou les commandes contenant de la ponctuation. Les règles sont stockées en clair avec les préférences locales dans `config.json`.
+
+## Comparer les modèles
+
+**Comparer** teste chaque modèle installé sur CPU et, pour Whisper, sur le GPU Vulkan disponible sélectionné. Le test utilise la détection automatique de langue et le texte brut. Il ne modifie ni le modèle actif ni le dictionnaire. Utiliser l’extrait anglais fourni ou choisir un WAV PCM mono 16 bits à 16 kHz, de 1 à 30 secondes. Pour mesurer la précision, saisir la transcription attendue.
+
+Chaque ligne indique la médiane de trois passages après préchauffage, hors chargement du modèle. Développer une ligne pour voir la transcription. La mémoire affichée est celle du processus de calcul. Le taux d’erreur par mot est le nombre de substitutions, suppressions et insertions divisé par le nombre de mots de référence. La casse et la ponctuation sont ignorées. Le taux peut dépasser 100 %. Sans référence, un tiret est affiché. Comparer plusieurs extraits représentatifs avant de choisir un modèle. Les résultats restent en mémoire jusqu’au changement d’écran.
+
+### Accélération de Parakeet
+
+Le test de Sherpa-ONNX 1.13.8 livré avec HandsFree sur Windows x64 a renvoyé uniquement `CPUExecutionProvider` à la demande de CUDA. L’activation de CUDA nécessiterait une distribution différente du moteur et un nouveau test de compatibilité INT8. L’application garde Parakeet sur CPU et réserve Vulkan à Whisper.
 
 ## Choisir un modèle
 
@@ -18,6 +36,15 @@ Dictée locale en français et en anglais pour Windows 11 x64. Le logiciel est d
 | Équilibré | Small | 466 Mio |
 | Ultra | Large V3 | 2,9 Gio |
 | Turbo | Large V3 Turbo | 1,5 Gio |
+| Parakeet Ultra | Moondream ONNX INT8 | 640 Mio |
+
+### Parakeet Ultra
+
+Dans **Modèles → Parakeet Ultra**, choisir **Télécharger** ou **Importer** et sélectionner le dossier `dist\models\parakeet-ultra`. Le dossier doit contenir `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` et `tokens.txt` de la [conversion INT8 par leogaudin](https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/tree/f7bc472677ff70be95cdb0ef9df509fee6f5ec0b). Les quatre fichiers sont vérifiés par SHA-256 avant activation. Le fichier SafeTensors de [Moondream](https://huggingface.co/moondream/parakeet-ultra) ne peut pas être importé directement.
+
+Sherpa-ONNX utilise le CPU avec reconnaissance multilingue automatique. Les réglages de langue et de GPU s’appliquent à nouveau en revenant à Whisper. Les dictées longues sont traitées par fenêtres de 20 à 30 secondes, avec une coupure au point de faible énergie le plus proche quand c’est possible. Voir les [attributions](THIRD-PARTY.md).
+
+### Whisper
 
 Dans Modèles, télécharger ou importer le fichier correspondant depuis le [catalogue GGML](https://huggingface.co/ggerganov/whisper.cpp/tree/main). Choisir les modèles multilingues sans suffixe .en. HandsFree vérifie leur empreinte SHA-256. Un téléchargement interrompu peut reprendre si le serveur le permet. Tiny reste disponible même après suppression des autres modèles.
 
@@ -39,13 +66,15 @@ Dans **Réglages**, choisir le thème Windows, clair ou sombre. La capsule affic
 
 Le mode mémoire automatique précharge le modèle et libère le moteur après cinq minutes sans utilisation. Le mode économie ne précharge rien. Si un micro sélectionné disparaît, vérifier la liste dans Réglages. Deux périphériques portant le même nom peuvent être confondus.
 
-Pour passer de 1.0.0 ou 1.0.1 à 1.1.0, quitter HandsFree depuis la zone de notification puis lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Tester CPU et GPU**.
+Pour passer à la 1.2.0, quitter HandsFree depuis la zone de notification puis lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Tester CPU et GPU**.
 
 ## Développement
 
 Prérequis de compilation sous Windows x64 : SDK .NET 10 et Build Tools Visual Studio 2022 avec les fichiers redistribuables Visual C++ x64. Exécuter `.\build.ps1` dans PowerShell depuis la racine du dépôt. Le script restaure les dépendances, vérifie les téléchargements, teste le moteur et génère l’installateur NSIS autonome.
 
 Sur un compte sans installation existante, `.\smoke.ps1` vérifie installation, mise à niveau, transcription CPU, silence, interface bilingue, raccourci et désinstallation. Le test modifie temporairement le menu Démarrer et l’inscription aux applications Windows.
+
+Pour tester aussi le comparateur avec les modèles déjà installés, définir `$env:HF_COMPARE_TEST='1'` avant la compilation. Ce test peut durer plusieurs minutes.
 
 Tests complémentaires en session déverrouillée
 

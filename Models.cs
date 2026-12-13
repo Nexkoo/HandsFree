@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Microsoft.Win32;
 
-record Model(string Id, string Size, string Hash)
+record Model(string Id, string Size, string? Hash)
 {
     public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HandsFree");
     public static readonly string Folder = Path.Combine(Root, "models");
@@ -11,17 +11,36 @@ record Model(string Id, string Size, string Hash)
         new("tiny","75 MiB","be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
         new("small","466 MiB","1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"),
         new("large-v3","2.9 GiB","64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2"),
-        new("large-v3-turbo","1.5 GiB","1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69")];
-    public string FileName => Id == "tiny" ? Path.Combine(AppContext.BaseDirectory, "tiny.bin") : Path.Combine(Folder, "ggml-" + Id + ".bin");
-    public override string ToString() => $"Whisper {Id}   ·   {Size}";
+        new("large-v3-turbo","1.5 GiB","1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"),
+        new("parakeet-ultra","640 MiB",null)];
+    public bool IsParakeet => Id == "parakeet-ultra";
+    public bool Installed => IsParakeet ? Parakeet.Files.All(f => File.Exists(Path.Combine(FileName, f.Name))) : File.Exists(FileName);
+    public void Delete()
+    {
+        if (!IsParakeet) { File.Delete(FileName); return; }
+        foreach (var file in Parakeet.Files) File.Delete(Path.Combine(FileName, file.Name));
+        if (Directory.Exists(FileName) && !Directory.EnumerateFileSystemEntries(FileName).Any()) Directory.Delete(FileName);
+    }
+    public string FileName => IsParakeet ? Path.Combine(Folder, Id) : Id == "tiny" ? Path.Combine(AppContext.BaseDirectory, "tiny.bin") : Path.Combine(Folder, "ggml-" + Id + ".bin");
+    public override string ToString() => IsParakeet ? $"Moondream · ONNX INT8 · {Size} · CPU" : $"Whisper {Id}   ·   {Size}";
     public async Task Install(string? from, IProgress<int> progress, CancellationToken cancel)
     {
         Directory.CreateDirectory(Folder);
-        var temp = FileName + (from == null ? ".part" : ".import");
+        if (!IsParakeet)
+        {
+            using var client = new HttpClient();
+            await Transfer(client, FileName, from, $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{Id}.bin", Hash!, progress.Report, cancel);
+            return;
+        }
+        await Parakeet.Install(FileName, from, progress, cancel);
+    }
+    internal static async Task Transfer(HttpClient client, string destination, string? from, string url, string hash, Action<int> report, CancellationToken cancel)
+    {
+        var temp = destination + (from == null ? ".part" : ".import");
         long offset = from == null && File.Exists(temp) ? new FileInfo(temp).Length : 0;
-        using var client = new HttpClient();
+
         client.DefaultRequestHeaders.Range = new RangeHeaderValue(offset, null);
-        using var response = from == null ? await client.GetAsync($"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{Id}.bin", HttpCompletionOption.ResponseHeadersRead, cancel) : null;
+        using var response = from == null ? await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel) : null;
         if (response?.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable) File.Delete(temp);
         response?.EnsureSuccessStatusCode();
         if (response?.Content.Headers.ContentRange?.From != offset) offset = 0;
@@ -39,14 +58,14 @@ record Model(string Id, string Size, string Hash)
                 {
                     await target.WriteAsync(buffer.AsMemory(0, n), cancel);
                     if (target.Position > 3200000000) throw new InvalidDataException();
-                    int percent = (int)(target.Position * 100 / Math.Max(1, length));
-                    if (percent != last) { progress.Report(percent); last = percent; }
+                    int percent = length > 0 ? (int)Math.Min(100, target.Position * 100 / length) : 0;
+                    if (percent != last) { report(percent); last = percent; }
                 }
             }
             string actual;
             await using (var data = File.OpenRead(temp)) actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(data, cancel));
-            if (actual != Hash) { File.Delete(temp); throw new InvalidDataException("SHA-256 · " + Id); }
-            File.Move(temp, FileName, true);
+            if (actual != hash) { File.Delete(temp); throw new InvalidDataException("SHA-256 · " + Path.GetFileName(destination)); }
+            cancel.ThrowIfCancellationRequested(); File.Move(temp, destination, true); report(100);
         }
         finally { if (from != null) File.Delete(temp); }
     }
@@ -54,6 +73,7 @@ record Model(string Id, string Size, string Hash)
 
 class Options
 {
+    public Corrections Corrections { get; set; } = new();
     public int ModelIndex { get; set; }
     public int Language { get; set; }
     public int Mode { get; set; }
@@ -90,7 +110,11 @@ class Options
             var json = File.ReadAllText(Config);
             var o = JsonSerializer.Deserialize<Options>(json) ?? new();
             if (!json.Contains("\"Configured\"")) { o.Configured = true; o.FollowSystem = false; o.Benchmark = null; }
-            if (o.ModelIndex < 0 || o.ModelIndex >= Model.All.Length || !File.Exists(Model.All[o.ModelIndex].FileName)) { o.ModelIndex = 0; o.Benchmark = null; }
+            o.Corrections ??= new();
+            if (o.Corrections.Terms == null) o.Corrections.Terms = new();
+            foreach (var pair in o.Corrections.Terms.ToArray())
+                if (string.IsNullOrWhiteSpace(pair.Key) || string.IsNullOrWhiteSpace(pair.Value) || pair.Key.Length > 100 || pair.Value.Length > 100) o.Corrections.Terms.Remove(pair.Key);
+            if (o.ModelIndex < 0 || o.ModelIndex >= Model.All.Length || !Model.All[o.ModelIndex].Installed) { o.ModelIndex = 0; o.Benchmark = null; }
             if (o.Memory is < 0 or > 2) o.Memory = 1;
             if (o.Backend is < 0 or > 2) o.Backend = 0;
             if (o.Mode is < 0 or > 1) o.Mode = 0;

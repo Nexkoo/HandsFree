@@ -2,7 +2,7 @@ using NAudio.Wave;
 
 partial class MainWindow
 {
-    bool UseGpu => o.Backend == 2 || (o.Backend == 0 && o.Gpu);
+    bool UseGpu => !Active.IsParakeet && (o.Backend == 2 || (o.Backend == 0 && o.Gpu));
     WaveInEvent? recording;
     CancellationTokenSource? work;
     DateTime started, unloadAt = DateTime.MaxValue;
@@ -48,10 +48,11 @@ partial class MainWindow
         Begin(T("Test local sur un extrait anglais…", "Testing with a local English sample…"));
         try
         {
+            var token = work!.Token;
             var sample = Engine.Sample();
             async Task<Result> Measure(bool gpu)
             {
-                Task<Result> Run() => engine.Run(Active.FileName, gpu, "en", sample, work!.Token);
+                Task<Result> Run() => engine.Run(Active.FileName, gpu, "en", sample, token);
                 await Run();
                 var result = await Run();
                 if (!result.Text.Contains("country", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Benchmark");
@@ -60,11 +61,11 @@ partial class MainWindow
             status.Text = "CPU · " + Active.Id;
             var cpu = await Measure(false);
             Result? gpu = null;
-            var cards = await Engine.Adapters(work!.Token);
+            string[] cards = Active.IsParakeet ? [] : await Engine.Adapters(token);
             int best = 0;
             for (int i = 0; i < cards.Length; i++)
             {
-                work.Token.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 status.Text = $"Vulkan  {i + 1}/{cards.Length}   ·   {cards[i]}";
                 engine.Device = i;
                 try
@@ -72,13 +73,13 @@ partial class MainWindow
                     var measured = await Measure(true);
                     if (gpu == null || measured.Ms < gpu.Ms) { gpu = measured; best = i; }
                 }
-                catch (Exception) when (!work.Token.IsCancellationRequested) { engine.Dispose(); }
+                catch (Exception) when (!token.IsCancellationRequested) { engine.Dispose(); }
             }
-            work.Token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             o.SkippedTest = false; o.Device = best; o.Adapter = gpu == null ? null : cards[best];
             o.Gpu = gpu != null && gpu.Ms < cpu.Ms;
             string Info(Result? r) => r == null ? "—" : $"{r.Ms} ms · {r.Memory >> 20} MiB RAM" + (r.Dedicated is long v ? $" · {v >> 20} MiB VRAM" : "");
-            o.Benchmark = $"CPU   {Info(cpu)}\nVulkan   {Info(gpu)}";
+            o.Benchmark = $"CPU   {Info(cpu)}" + (Active.IsParakeet ? "" : $"\nVulkan   {Info(gpu)}");
             Save(); Draw(); status.Text = T("Test terminé", "Test complete");
         }
         catch (Exception e) { Error(e); }
@@ -101,7 +102,7 @@ partial class MainWindow
         if (w == 2) Cancel();
         else if (w == 1)
         {
-            if (!busy) { if (page == 4) Restore(); else Start(); }
+            if (!busy) { if (page == SetupPage) Restore(); else Start(); }
             else if (o.Mode == 1 && recording != null) Stop();
         }
         return 0;
@@ -188,6 +189,7 @@ partial class MainWindow
             }
             work!.Token.ThrowIfCancellationRequested();
             if (failure != null || interrupted) throw new IOException(T("Microphone interrompu", "Microphone interrupted"), failure);
+            pending = o.Corrections.Apply(pending);
             var transcription = pending;
             long ms = sw.ElapsedMilliseconds;
             if (pending.Length == 0) { status.Text = bubble.Text = T("Aucune voix détectée", "No speech detected"); return; }

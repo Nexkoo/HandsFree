@@ -27,7 +27,7 @@ if ($LASTEXITCODE) {throw 'Publish'}
 $crt = Get-Item "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$crt) {throw 'Missing Visual C++ x64 CRT'}
 Copy-Item "$($crt.FullName)\*.dll" $release
-Copy-Item LICENSE,THIRD-PARTY.md $release
+Copy-Item LICENSE,THIRD-PARTY.md,LICENSE-sherpa-onnx.txt,LICENSE-onnxruntime.txt $release
 Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | ForEach-Object {
     'Delete "$INSTDIR\' + $_.FullName.Substring($release.Length+1) + '"'
 } | Set-Content .cache\remove.nsh -Encoding UTF8
@@ -39,9 +39,13 @@ if ($LASTEXITCODE) {throw 'Whisper CPU smoke test'}
 $version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
 & .cache\release\HandsFree.exe --test-ui | Out-Host
 if ($LASTEXITCODE) {throw 'WPF'}
+if (Test-Path dist/models/parakeet-ultra) {
+    & .cache\release\HandsFree.exe --test-parakeet "$PWD\dist\models\parakeet-ultra" | Out-Host
+    if ($LASTEXITCODE) {throw 'Parakeet Ultra'}
+}
 & .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /INPUTCHARSET UTF8 setup.nsi
 if ($LASTEXITCODE) {throw 'NSIS'}
-Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin' | Get-FileHash | ForEach-Object {
+Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin','.onnx','.txt' | Where-Object Name -ne 'SHA256SUMS.txt' | Get-FileHash | ForEach-Object {
     "$($_.Hash)  $($_.Path.Substring($PSScriptRoot.Length+6))"
 } | Set-Content dist\SHA256SUMS.txt -Encoding Ascii
 Get-FileHash "dist\HandsFree-$version-x64-setup.exe"

@@ -78,7 +78,7 @@ partial class MainWindow
             {
                 interrupted = true; Stop();
             }
-            else if (!busy && (page == 2 || page == 4)) Draw();
+            else if (!busy && (page == 2 || page == SetupPage)) Draw();
         }
         catch (NAudio.MmException e) { Error(e); }
     }

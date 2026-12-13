@@ -21,6 +21,11 @@ sealed class Engine : IDisposable
     {
         if (args.SequenceEqual(["--adapters"])) return Worker("", 0);
         if (args.Length == 3 && args[0] == "--worker") return Worker(args[1], int.Parse(args[2]));
+        if (args.Length == 2 && args[0] == "--test-parakeet")
+        {
+            Parakeet.Check(args[1]).GetAwaiter().GetResult();
+            return 0;
+        }
         if (args.Length > 0 && args[0] == "--test")
         {
             using var engine = new Engine();
@@ -100,7 +105,8 @@ sealed class Engine : IDisposable
                 }).ToArray();
                 Console.WriteLine(JsonSerializer.Serialize(cards)); return 0;
             }
-            using var factory = WhisperFactory.FromPath(path, new WhisperFactoryOptions { UseGpu = gpu, GpuDevice = Math.Max(0, device) });
+            using var parakeet = Directory.Exists(path) ? Parakeet.Load(path) : null;
+            using var factory = parakeet != null ? null : WhisperFactory.FromPath(path, new WhisperFactoryOptions { UseGpu = gpu, GpuDevice = Math.Max(0, device) });
             long? dedicated = null;
             using var input = new BinaryReader(Console.OpenStandardInput());
             using var output = new BinaryWriter(Console.OpenStandardOutput());
@@ -117,15 +123,19 @@ sealed class Engine : IDisposable
                 {
                     var start = Math.Max(0, (int)(regions[0].Start.TotalSeconds * 16000) - 2400);
                     var end = Math.Min(pcm.Length, (int)(regions[^1].End.TotalSeconds * 16000) + 2400);
-                    using var stt = factory.CreateBuilder().WithNoContext().WithLanguage(lang)
-                        .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 8))
-                        .WithSegmentEventHandler(part => text.Append(part.Text)).Build();
-                    stt.Process(pcm[start..end]);
+                    if (parakeet != null) text.Append(Parakeet.Decode(parakeet, pcm, start, end));
+                    else
+                    {
+                        using var stt = factory!.CreateBuilder().WithNoContext().WithLanguage(lang)
+                            .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 8))
+                            .WithSegmentEventHandler(part => text.Append(part.Text)).Build();
+                        stt.Process(pcm[start..end]);
+                    }
                     clock.Stop();
                     if (gpu) dedicated ??= DedicatedBytes();
                 }
                 output.Write(JsonSerializer.Serialize(new Result(text.ToString().Trim(), clock.ElapsedMilliseconds,
-                    RuntimeOptions.LoadedLibrary.ToString()!, Environment.WorkingSet, dedicated)));
+                    parakeet != null ? "Parakeet Ultra CPU" : RuntimeOptions.LoadedLibrary.ToString()!, Environment.WorkingSet, dedicated)));
                 output.Flush();
             }
         }
@@ -187,6 +197,7 @@ sealed class Engine : IDisposable
     public static byte[] Sample(string name = "jfk.wav")
     {
         using var wav = new WaveFileReader(Path.Combine(AppContext.BaseDirectory, name));
+        if (wav.Length is < 32000 or > 960000 || wav.WaveFormat.Encoding != WaveFormatEncoding.Pcm) throw new InvalidDataException("WAV PCM · 1–30 s");
         if (wav.WaveFormat.SampleRate != 16000 || wav.WaveFormat.Channels != 1 || wav.WaveFormat.BitsPerSample != 16) throw new InvalidDataException();
         using var data = new MemoryStream(); wav.CopyTo(data); return data.ToArray();
     }
