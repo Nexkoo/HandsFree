@@ -9,55 +9,16 @@ using System.Windows.Shell;
 // Colors, type and the few controls every page is made of. Their styles are in Buttons.xaml.
 partial class MainWindow
 {
-    static readonly Uri pack = new("pack://application:,,,/");
-    static readonly FontFamily Sans = new(pack, "./fonts/#Source Sans 3, Segoe UI"), Serif = new(pack, "./fonts/#Literata 36pt, Georgia");
-    static readonly Brush Night = ColorOf("#141516"), Listening = ColorOf("#FF5A48");
     bool dark;
     Brush Fg = Brushes.Black, Bg = Brushes.White, Soft = Brushes.White, Dim = Brushes.Gray, Rule = Brushes.Gray, Alert = Brushes.Red;
-    static bool Motion => SystemParameters.ClientAreaAnimation;
-    static SolidColorBrush ColorOf(string hex) { var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); brush.Freeze(); return brush; }
-
     void Paint()
     {
-        Brush Set(string name, string light, string night) { var brush = ColorOf(dark ? night : light); Application.Current.Resources[name] = brush; return brush; }
-        Fg = Set("Fg", "#141516", "#F3F3F1"); Bg = Set("Bg", "#FFFFFF", "#151617");
-        Soft = Set("Soft", "#F3F3F2", "#1E2021"); Dim = Set("Dim", "#5A5E60", "#ADB2B4"); Rule = Set("Rule", "#DCDEDD", "#383B3D");
-        Set("Off", "#85898B", "#73787A"); Set("Focus", "#2A6DF0", "#7FAEFF"); Alert = Set("Alert", "#B3261E", "#FFB4AB");
+        UseColors(dark);
+        Fg = Tone("Fg"); Bg = Tone("Bg"); Soft = Tone("Soft"); Dim = Tone("Dim"); Rule = Tone("Rule"); Alert = Tone("Alert");
         Background = Bg; Foreground = Fg;
         if (handle != 0) Desktop.Frame(handle, dark);
     }
 
-    static Path IconOf(string data, double size = 20, double width = 1.7)
-    {
-        var icon = new Path { Data = Geometry.Parse(data), Width = size, Height = size, StrokeThickness = width, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center };
-        icon.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding { Path = new("(0)", System.Windows.Documents.TextElement.ForegroundProperty), RelativeSource = System.Windows.Data.RelativeSource.Self });
-        return icon;
-    }
-    const string CheckMark = "M4 10.5 8 14.5 16 5.5", Arrow = "M5 8 10 13 15 8";
-
-    static Button ButtonOf(string text, Action action, bool quiet = false) => Styled(new Button { Content = text, Margin = new(0, 4, 8, 4) }, quiet ? "Quiet" : null, action);
-    // A thin grey underline that turns black and thicker under the mouse.
-    static Button LinkOf(string text, Action action)
-    {
-        static Color Shade(string name) => ((SolidColorBrush)Application.Current.Resources[name]).Color;
-        var ink = new SolidColorBrush(Shade("Off")); var pen = new Pen(ink, 1);
-        var underline = new TextDecorationCollection { new TextDecoration(TextDecorationLocation.Underline, pen, 2, TextDecorationUnit.Pixel, TextDecorationUnit.Pixel) };
-        var link = Styled(new Button { Content = new TextBlock { Text = text, TextDecorations = underline }, Margin = new(-4, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left }, "Link", action);
-        void Stress(bool on)
-        {
-            var time = TimeSpan.FromMilliseconds(Motion ? 150 : 0);
-            ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Shade(on ? "Fg" : "Off"), time)); pen.BeginAnimation(Pen.ThicknessProperty, new DoubleAnimation(on ? 2 : 1, time));
-        }
-        link.MouseEnter += (_, _) => Stress(true); link.MouseLeave += (_, _) => Stress(false);
-        return link;
-    }
-    // Starts from the value on screen, so a change of mind halfway does not jump.
-    static DoubleAnimationUsingKeyFrames Glide(double to, int ms, Action? end = null)
-    {
-        var glide = new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(to, TimeSpan.FromMilliseconds(ms), new KeySpline(.32, .72, 0, 1)) } };
-        if (end != null) glide.Completed += (_, _) => end();
-        return glide;
-    }
     static void Fold(FrameworkElement part, bool open, bool moving)
     {
         double from = part.Visibility == Visibility.Visible ? part.ActualHeight : 0;
@@ -72,12 +33,6 @@ partial class MainWindow
         part.Measure(new(((FrameworkElement)part.Parent).ActualWidth, double.PositiveInfinity)); double full = part.DesiredSize.Height;
         part.Height = from; part.BeginAnimation(HeightProperty, Glide(open ? full : 0, 240, End));
     }
-    static Button Styled(Button button, string? style, Action action)
-    {
-        if (style != null) button.SetResourceReference(StyleProperty, style);
-        button.Click += (_, _) => action(); return button;
-    }
-
     // From 19 up a text is a title and takes the title face.
     TextBlock LabelOf(string text, double size = 17, Brush? color = null)
     {
@@ -198,7 +153,7 @@ partial class MainWindow
         foreach (string key in o.Shortcut.Split('+'))
         {
             var label = LabelOf(KeyName(key), 16); label.FontWeight = FontWeights.SemiBold; label.Margin = new();
-            row.Children.Add(new Border { Background = page == SetupPage ? Bg : Soft, BorderBrush = Rule, BorderThickness = new(0, 0, 0, 2), CornerRadius = new(9), Padding = new(15, 5, 15, 5), Margin = new(0, 3, 7, 3), Child = label });
+            row.Children.Add(new Border { Background = Soft, BorderBrush = Rule, BorderThickness = new(0, 0, 0, 2), CornerRadius = new(9), Padding = new(15, 5, 15, 5), Margin = new(0, 3, 7, 3), Child = label });
         }
         System.Windows.Automation.AutomationProperties.SetName(row, o.Shortcut);
         return row;
@@ -207,12 +162,14 @@ partial class MainWindow
     // Title bar drawn with the page, on top of the standard window behavior.
     readonly Button shrink = new(), grow = new(), shut = new();
     readonly Border side = new() { Width = 200 };
+    // Shown during the first launch, which has no menu.
+    readonly StackPanel alone = Brand();
     readonly DockPanel frame = new();
     void BuildFrame()
     {
         WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 36, GlassFrameThickness = new(0, 0, 0, 1), ResizeBorderThickness = new(6), CornerRadius = new(0), UseAeroCaptionButtons = false });
         side.SetResourceReference(Border.BackgroundProperty, "Soft");
-        var brand = new StackPanel { Orientation = Orientation.Horizontal, Height = 36, Margin = new(14, 0, 0, 0), Children = { Logo.Icon(18, Logo.Small), new TextBlock { Text = "HandsFree", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(8, 0, 0, 1) } } };
+        var brand = Brand();
         DockPanel.SetDock(brand, Dock.Top); DockPanel.SetDock(promise, Dock.Bottom);
         promise.Children.Add(promiseText); promise.Children.Add(promiseLaw);
         side.Child = new DockPanel { Children = { brand, promise, new ScrollViewer { Content = menu, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false } } };
@@ -223,11 +180,12 @@ partial class MainWindow
             if (data != "") button.Content = IconOf(data, 10, 1);
             Styled(button, style, action); buttons.Children.Add(button);
         }
-        DockPanel.SetDock(buttons, Dock.Top); DockPanel.SetDock(footer, Dock.Bottom);
+        var top = new Grid { Children = { alone, buttons } };
+        DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(footer, Dock.Bottom);
         scroll.Content = pages; scroll.Focusable = false;
         transferDock.SetResourceReference(Border.BackgroundProperty, "Bg"); transferDock.SetResourceReference(Border.BorderBrushProperty, "Rule");
         transferDock.RenderTransform = transferShift; transferDock.Child = new Grid { Children = { transferBar, transferLine } };
-        frame.Children.Add(side); frame.Children.Add(new Grid { ClipToBounds = true, Children = { new DockPanel { Children = { buttons, footer, scroll } }, transferDock } });
+        frame.Children.Add(side); frame.Children.Add(new Grid { ClipToBounds = true, Children = { new DockPanel { Children = { top, footer, scroll } }, transferDock } });
         Content = frame;
         scroll.SizeChanged += (_, _) => Center();
         StateChanged += (_, _) => Fit(); Fit();
@@ -239,7 +197,8 @@ partial class MainWindow
         double extra = Math.Max(0, (scroll.ActualWidth - 1080) / 2);
         pages.Margin = new(36 + extra, 0, 44 + extra, 12); footer.Margin = new(36 + extra, 0, 44 + extra, held ? DockHeight + 7 : 14);
         transferLine.Margin = new(36 + extra, 0, 44 + extra, 0); SayTransfer();
-        if (hero != null) hero.Margin = new(-pages.Margin.Left, -6, -pages.Margin.Right, 8);
+        if (hero != null) hero.Margin = new(-pages.Margin.Left, page == SetupPage ? 0 : -6, -pages.Margin.Right, page == SetupPage ? 0 : 8);
+        if (page == SetupPage) FitStage(false);
     }
     void Enlarge() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void Fit()

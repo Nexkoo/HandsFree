@@ -134,61 +134,6 @@ partial class MainWindow
         var ease = new CubicEase(); var time = TimeSpan.FromMilliseconds(180);
         pages.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease }); rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, time) { EasingFunction = ease });
     }
-    string[]? cards;
-    bool guessed;
-    void Setup()
-    {
-        if (!guessed) { guessed = true; o.Speech = MainLanguage; }
-        var welcome = LabelOf(T("Bienvenue dans HandsFree", "Welcome to HandsFree"), 35);
-        welcome.Margin = new(38, 12, 30, 4); menu.Children.Add(new Logo(Fg, Soft) { Height = 300 }); menu.Children.Add(welcome);
-        var how = LabelOf(T("Maintiens le raccourci, parle, relâche. Le texte s’écrit là où se trouve ton curseur.", "Hold the shortcut, speak, release. The text appears where your cursor is."), 18, Dim);
-        how.Margin = new(38, 4, 30, 14); menu.Children.Add(how);
-        var keys = Keys(); keys.Margin = new(38, 0, 30, 20); menu.Children.Add(keys);
-
-        Label(T("Déjà réglé pour ce PC", "Already set up for this PC"), 24);
-        Put(Hint(T("Vérifie ces points, puis commence. Tout reste modifiable dans Réglages.", "Check these points, then start. Everything can be changed in Settings.")));
-        Select("Interface", ["Français", "English"], o.English ? 1 : 0, i => { o.English = i == 1; Dispatcher.InvokeAsync(Draw); });
-        var advice = new StackPanel();
-        string[] codes = [Spoken.Auto, .. Spoken.All.OrderBy(c => Spoken.Name(c, o.English), StringComparer.CurrentCulture)];
-        Select(T("Je parle surtout", "I mostly speak"), codes.Select(c => c == Spoken.Auto ? T("Plusieurs langues", "Several languages") : Spoken.Name(c, o.English)).ToArray(), Array.IndexOf(codes, o.Speech), i => { o.Speech = codes[i]; Advise(advice); });
-        MicSelector();
-        StartupCheck();
-        Put(Ruled(advice, new(0, 14, 0, 0)));
-        Advise(advice);
-        if (cards == null && !isTest) _ = Probe();
-    }
-    Task? probing;
-    Task Probe() => probing ??= Find();
-    async Task Find()
-    {
-        try { cards = await Engine.Adapters(default); }
-        catch (Exception) { cards = []; }
-        if (page == SetupPage) Draw();
-    }
-    void Advise(StackPanel advice)
-    {
-        advice.Children.Clear();
-        if (cards == null) { advice.Children.Add(LabelOf(T("Analyse du PC…", "Checking this PC…"), 17, Dim)); return; }
-        var best = Suggested(MainLanguage);
-        var light = hw.Recommend(cards.Length > 0, MainLanguage, 800L << 20);
-        advice.Children.Add(LabelOf(T("Conseillé pour ce PC : ", "Best for this PC: ") + (cards.Length > 0 ? cards[0] : T("processeur", "processor")) + $", {Units($"{hw.Ram} GiB")} RAM", 16, Dim));
-        advice.Children.Add(LabelOf(best.Name, 29));
-        advice.Children.Add(LabelOf(T(best.French, best.English)));
-        void Begin(Model m)
-        {
-            o.Configured = o.SkippedTest = true; Save(); Navigate(0); Bind();
-            // The speed test that follows Choose also finds the right graphics card for later.
-            if (m.Installed) Choose(m); else { Prepare(); Download(m); }
-        }
-        var go = ButtonOf((best.Installed ? T("Commencer", "Start") : T("Installer et commencer", "Install and start")) + $", {Units(best.Size)}", () => Begin(best));
-        go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new(0, 12, 0, 8); advice.Children.Add(go);
-        var others = new WrapPanel();
-        if (light != best && light != Model.All[0]) others.Children.Add(LinkOf(T("Plus léger : ", "Lighter: ") + light.Name + (light.Installed ? "" : $", {Units(light.Size)}"), () => Begin(light)));
-        if (best != Model.All[0]) others.Children.Add(LinkOf(T("Sans téléchargement", "No download"), () => Begin(Model.All[0])));
-        advice.Children.Add(others);
-        if (!best.Installed) advice.Children.Add(Hint(T("Pendant le téléchargement, tu peux dicter avec Whisper Tiny, déjà installé mais moins précis. Le nouveau modèle prendra le relais tout seul.",
-            "During the download, you can dictate with Whisper Tiny, already installed but less accurate. The new model then takes over by itself.")));
-    }
     void LanguageSelectors()
     {
         Select("Interface", ["Français", "English"], o.English ? 1 : 0, i => { o.English = i == 1; Dispatcher.InvokeAsync(Draw); });
@@ -230,7 +175,7 @@ partial class MainWindow
         Put(say);
 
         if (ready) Fact(T("Mise à jour", "Update"), $"HandsFree {update!.Number}", T("HandsFree se ferme, puis se rouvre.", "HandsFree closes, then opens again."), LinkOf(T("Installer", "Install"), async () => await Install()));
-        var model = Fact(T("Modèle", "Model"), Active.Name, UseGpu ? T("sur la carte graphique", "on the graphics card") : T("sur le processeur", "on the processor"), LinkOf(T("Changer", "Change"), () => Navigate(1)));
+        var model = Fact(T("Modèle", "Model"), Active.Name, queue.Count > 0 && Active == Model.All[0] ? T("en attendant ", "until ") + queue[0].Model.Name + T(", plus précis", ", more accurate, is ready") : UseGpu ? T("sur la carte graphique", "on the graphics card") : T("sur le processeur", "on the processor"), LinkOf(T("Changer", "Change"), () => Navigate(1)));
         if (Active.Bytes > o.SizeLimit) model.Children.Add(Hint(T("Ce modèle est lent sur ce PC. Un modèle plus léger répondra plus vite.", "This model is slow on this PC. A lighter one will answer faster.")));
         var choice = Suggested(MainLanguage);
         // A download left unfinished comes before a new suggestion.

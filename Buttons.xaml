@@ -4,8 +4,11 @@
  <!-- WPF shows a focus visual only when the keyboard was used last, so a click leaves no blue ring. -->
  <Style x:Key="Ring"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border CornerRadius="21" BorderBrush="{DynamicResource Focus}" BorderThickness="2.5"/></ControlTemplate></Setter.Value></Setter></Style>
  <Style x:Key="SwitchRing"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border CornerRadius="16" BorderBrush="{DynamicResource Focus}" BorderThickness="2.5" Width="51" Height="31" Margin="0,0,-2.5,0" HorizontalAlignment="Right" VerticalAlignment="Center"/></ControlTemplate></Setter.Value></Setter></Style>
+ <Style x:Key="BigRing"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border CornerRadius="27" BorderBrush="{DynamicResource Focus}" BorderThickness="2.5"/></ControlTemplate></Setter.Value></Setter></Style>
+ <!-- A taller button brings its own value. -->
+ <CornerRadius x:Key="Round">21</CornerRadius>
  <ControlTemplate x:Key="Pill" TargetType="Button">
-  <Border x:Name="Surface" CornerRadius="21" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+  <Border x:Name="Surface" CornerRadius="{DynamicResource Round}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
    <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" RecognizesAccessKey="False"/>
   </Border>
   <ControlTemplate.Triggers>

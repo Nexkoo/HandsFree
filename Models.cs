@@ -137,7 +137,8 @@ class Options
     public string? ModelId { get; set; }
     public string? Speech { get; set; }
     [System.Text.Json.Serialization.JsonIgnore] public Model Model => Model.All.FirstOrDefault(m => m.Id == ModelId) ?? Model.All[0];
-    public int Mode { get; set; }
+    // Shortcut: 0 hold, 1 toggle, 2 both. Saved by number.
+    public int Mode { get; set; } = 1;
     public int Memory { get; set; } = 1;
     public int Backend { get; set; }
     public int Microphone { get; set; }
@@ -192,6 +193,8 @@ class Options
     {
         var o = JsonSerializer.Deserialize<Options>(json) ?? new();
         if (!json.Contains("\"Configured\"")) { o.Configured = true; o.FollowSystem = false; o.Benchmark = null; }
+        // Holding was the default before 1.8.0.
+        if (!json.Contains("\"Mode\"")) o.Mode = 0;
         o.Corrections ??= new();
         if (o.Corrections.Terms == null) o.Corrections.Terms = new();
         o.Corrections.Words = (o.Corrections.Words ?? new()).Where(w => !string.IsNullOrWhiteSpace(w) && w.Length <= 100).ToList();
@@ -202,7 +205,7 @@ class Options
         o.ModelId = chosen.Id;
         if (o.Memory is < 0 or > 4) o.Memory = 1;
         if (o.Backend is < 0 or > 2) o.Backend = 0;
-        if (o.Mode is < 0 or > 2) o.Mode = 0;
+        if (o.Mode is < 0 or > 2) o.Mode = 1;
         if (o.Position is < 0 or > 3) o.Position = 0;
         if (o.Device is < 0 or > 15) o.Device = 0;
         if (o.Submit is < 0 or > 2) o.Submit = 0;

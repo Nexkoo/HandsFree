@@ -2,6 +2,7 @@ global using System.Windows;
 global using System.Windows.Controls;
 global using System.Windows.Media;
 global using System.Windows.Threading;
+global using static Look;
 using System.Windows.Interop;
 using Forms = System.Windows.Forms;
 using Microsoft.Win32;
@@ -30,7 +31,7 @@ partial class MainWindow : Window
     string T(string fr, string en) => o.English ? en : fr;
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindow(string? cls, string title);
     [DllImport("user32")] static extern bool PostMessage(nint hwnd, int message, nint w, nint l);
-    public static void Reopen() => PostMessage(FindWindow(null, "HandsFree · Nexko"), 0x8001, 0, 0);
+    public static void Reopen() => PostMessage(FindWindow(null, WindowTitle), 0x8001, 0, 0);
     public MainWindow(bool hidden, bool test, bool insertion)
     {
         isTest = test;
@@ -38,9 +39,9 @@ partial class MainWindow : Window
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HandsFree;component/Buttons.xaml", UriKind.Relative) });
         hidden |= o.StartHidden && o.Configured;
         UpdateTray(); tray.Visible = !o.HideTray;
-        if (!test && !o.Configured && !hidden) page = SetupPage;
+        if (!test && !o.Configured) page = SetupPage;
         engine.Device = o.Device;
-        Title = "HandsFree · Nexko"; Width = 1060; Height = 780; MinWidth = 880; MinHeight = 560;
+        Title = WindowTitle; Width = 1060; Height = Tall; MinWidth = 880; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; FontFamily = Sans; FontSize = 17; UseLayoutRounding = true;
         dark = DarkTheme; Paint(); BuildFrame();
         status.SetResourceReference(StyleProperty, "Status"); System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
@@ -48,7 +49,9 @@ partial class MainWindow : Window
         cancel.Click += (_, _) => Cancel();
         clearRecovery = ButtonOf(T("Effacer le texte récupéré", "Dismiss recovered text"), DismissRecovery, true);
         clearRecovery.Visibility = Visibility.Collapsed;
-        foreach (UIElement item in new UIElement[] { recovery, clearRecovery, status, cancel }) footer.Children.Add(item);
+        foreach (UIElement item in new UIElement[] { recovery, clearRecovery, status, cancel, stepFoot }) footer.Children.Add(item);
+        IsVisibleChanged += (_, _) => Attend(); StateChanged += (_, _) => Attend(); PreviewKeyDown += PracticeKey; PreviewKeyUp += PracticeKey;
+        practice.TextChanged += (_, _) => ghost.Visibility = practice.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ConfigureOverlay();
         tray.MouseUp += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Restore(); else if (e.Button == Forms.MouseButtons.Right) OpenTrayMenu(); };
         tray.BalloonTipClicked += (_, _) => Restore();
@@ -59,7 +62,7 @@ partial class MainWindow : Window
             Bind();
         };
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); } };
-        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); leaving.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
+        Closed += (_, _) => { Deafen(); fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); leaving.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
         timer.Tick += Tick;
         Loaded += async (_, _) =>
         {
@@ -72,7 +75,7 @@ partial class MainWindow : Window
                 {
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
                     using (var self = Process.GetCurrentProcess()) Console.WriteLine($"Startup {(DateTime.Now - self.StartTime).TotalMilliseconds:0} ms · {self.WorkingSet64 >> 20} MiB");
-                    Capture.Check(); await CheckDownloads(); await CheckQueue(); Desktop.Check(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); CheckTrayMenu(); CheckUpdates(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
+                    Capture.Check(); await CheckDownloads(); await CheckQueue(); Desktop.Check(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); Logo.Check(); Hearing.Check(); CheckTrayMenu(); CheckUpdates(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
@@ -81,6 +84,7 @@ partial class MainWindow : Window
                         o.FollowSystem = false; o.Dark = english;
                         o.Live = english; o.Submit = english ? 1 : 0; o.Memory = english ? 4 : 1; o.Position = english ? 0 : HiddenOverlay;
                         for (page = 0; page <= SetupPage; page++) { Draw(); UpdateLayout(); }
+                        page = SetupPage; CheckSetup(); page++;
                     }
                     if (Environment.GetEnvironmentVariable("HF_BENCHMARK_TEST") == "1")
                     {
@@ -162,11 +166,12 @@ partial class MainWindow : Window
         hotkey = Desktop.Bind(handle, o.Shortcut);
         status.Text = hotkey == 0 ? T("Raccourci indisponible. Modifie-le dans Réglages.", "Shortcut unavailable. Change it in Settings.") : "";
     }
-    void StartupCheck() => Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, b =>
+    void StartupCheck() => Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, StartWithWindows);
+    static void StartWithWindows(bool on)
     {
         using var key = Registry.CurrentUser.CreateSubKey(Startup);
-        if (b) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
-    });
+        if (on) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
+    }
     static string? ShortcutOf(System.Windows.Input.Key key, System.Windows.Input.ModifierKeys modifiers)
     {
         // A global shortcut on a plain key such as Space or Tab would block normal typing everywhere.
@@ -202,10 +207,11 @@ partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(recovery, T("Texte récupéré", "Recovered text"));
         System.Windows.Automation.AutomationProperties.SetName(shrink, T("Réduire", "Minimize")); System.Windows.Automation.AutomationProperties.SetName(shut, T("Fermer", "Close")); Fit();
         bool setup = page == SetupPage;
-        menu.Children.Clear(); pages.Children.Clear(); into = pages; current = null;
-        side.Width = setup ? 400 : 200; menu.Margin = setup ? new() : new(14, 14, 14, 0);
+        menu.Children.Clear(); pages.Children.Clear(); menu.Margin = new(14, 14, 14, 0); into = pages; current = null;
+        side.Visibility = setup ? Visibility.Collapsed : Visibility.Visible; alone.Visibility = stepFoot.Visibility = setup ? Visibility.Visible : Visibility.Collapsed;
+        hero = null; Attend();
         promiseText.Text = T("Tout reste sur ce PC", "Stays on this PC"); promiseLaw.Text = T("RGPD", "GDPR"); promiseText.Foreground = promiseLaw.Foreground = Dim;
-        promise.ToolTip = T("Ta voix et tes textes ne quittent pas ce PC. Aucun compte, aucune télémétrie.", "Your voice and texts never leave this PC. No account, no telemetry."); promise.Visibility = setup ? Visibility.Collapsed : Visibility.Visible;
+        promise.ToolTip = T("Ta voix et tes textes ne quittent pas ce PC. Aucun compte, aucune télémétrie.", "Your voice and texts never leave this PC. No account, no telemetry.");
         // Page numbers are also used elsewhere, so the menu only changes their order.
         foreach (var (n, name, icon) in new[] {
             (0, T("Accueil", "Home"), MicIcon),

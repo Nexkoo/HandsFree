@@ -50,6 +50,9 @@ sealed class Engine : IDisposable
         if (!first) { MainWindow.Reopen(); return 0; }
         var app = new System.Windows.Application();
         var window = new MainWindow(test || args.Contains("--tray"), test, args.Contains("--test-insertion") && test);
+        // The installer asks for its own place on screen, so one window follows the other.
+        if (args.FirstOrDefault(a => a.StartsWith("--at="))?[5..].Split(',') is [var left, var top] && int.TryParse(left, out int x) && int.TryParse(top, out int y))
+            (window.WindowStartupLocation, window.Left, window.Top) = (WindowStartupLocation.Manual, x, y);
         var code = app.Run(window); GC.KeepAlive(mutex); return code;
     }
 

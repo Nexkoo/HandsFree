@@ -1,4 +1,4 @@
-# HandsFree 1.7.0
+# HandsFree 1.8.0
 
 [Documentation française](README.fr.md) · Windows 11 x64 · MIT · Nexko
 
@@ -8,11 +8,11 @@ Developer documentation in French includes the [handoff](HANDOFF.md), [architect
 
 ## Install and dictate
 
-1. Run `dist/HandsFree-1.7.0-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
-2. Open HandsFree from Start. On first launch, check the language and microphone, then select **Install and start**. The model suggested for the PC downloads in the background and then takes over. A lighter model and a start with **No download** are also offered. **Test the microphone** shows the level for three seconds and records nothing. Upgrades keep your preferences and may repeat the speed test on a bundled sample, without listening to the microphone.
-3. Focus an editable field in a regular desktop app. Hold **Ctrl + Alt + Space**, speak, then release all keys. Keep the same field focused. **Esc** cancels while recording or processing.
-4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle mode uses the shortcut once to start and once to stop. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set**. Ctrl, Alt or Windows is required, except for F1 to F24.
-5. Closing the window keeps the app in the system tray. Right-click the icon to copy the last dictation, change the model or microphone, or check for updates. The last dictation stays in memory only, until the next one. Quit from this menu or at the end of Settings before uninstalling from Windows Settings → Apps → Installed apps.
+1. Run `dist/HandsFree-1.8.0-x64-setup.exe`, then select **Install**. The local build is unsigned, so Windows may show a warning first. The logo is drawn while the files are copied, then HandsFree opens. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
+2. Follow the four steps. **Microphone**: speak, the line follows your voice live and nothing is recorded. **Model**: the suggested model downloads in the background; a lighter one and a start with **No download** are also offered. **First dictation**: press the shortcut, speak, press again: Whisper Tiny transcribes it on the PC and the text appears in the window. **End**: start with Windows and updates. The downloaded model then takes over. Upgrades keep your preferences and skip these steps.
+3. Focus an editable field in a regular desktop app. Press **Ctrl + Alt + Space**, speak, then press it again. Keep the same field focused. **Esc** cancels while recording or processing.
+4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle, the default, uses the shortcut once to start and once to stop. Hold listens while the keys are down. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set**. Ctrl, Alt or Windows is required, except for F1 to F24.
+5. Closing the window keeps the app in the system tray. Right-click the icon to copy the last dictation, change the model or microphone, or check for updates. The last dictation stays in memory only, until the next one. To uninstall, use Windows Settings → Apps → Installed apps: HandsFree closes by itself.
 
 ## Settings added in 1.3.1
 
@@ -64,7 +64,7 @@ The benchmark compares the CPU with every Vulkan adapter on the active model and
 
 ## Data and limitations
 
-Audio stays in memory. The app does not send audio or text to a service. The optional history stores the latest 100 entries as plain text in `%LOCALAPPDATA%\HandsFree\history.json`. Turning history off stops new entries. Use **Clear all** to remove existing entries. This folder also holds config.json and downloaded models. Uninstall offers independent removal choices.
+Audio stays in memory. The app does not send audio or text to a service. The optional history stores the latest 100 entries as plain text in `%LOCALAPPDATA%\HandsFree\history.json`. Turning history off stops new entries. Use **Clear all** to remove existing entries. This folder also holds config.json and downloaded models. Uninstalling keeps all of it, unless you choose to delete the models, or the settings, dictionary and history.
 
 Dictation stops after one hour. Audio takes about 110 MiB per hour in RAM. Without the real-time option, segments split at a pause after two minutes, at 150 seconds at the latest. With it, segments last 8 to 28 seconds. Without a pause the cut happens at the quietest point and can affect a word. A different foreground window blocks insertion and leaves the text in HandsFree for manual recovery. Native fields with separate Windows handles are checked too. Browser fields can share a handle. Recovered text remains in memory until dismissed or the app exits. Apps running as administrator or using custom editors may refuse simulated typing. **Settings → Text entry** offers three modes. **Progressive** aims for a maximum time, 0.4 seconds by default and adjustable from 0.1 to 3 seconds: short text is typed, long text is typed at first and then pasted. Esc stops the writing. **Instant paste** pastes everything. **Typing only** never uses the clipboard, and its duration depends on length and on the app. Pasting temporarily uses the system clipboard. Choose Typing only for apps that do not accept Ctrl+V, such as some terminals. Other clipboard tools can observe it and complex clipboard formats may not restore. Avoid dictating secrets. Text sent to another application is subject to that application's data policies.
 

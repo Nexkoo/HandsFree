@@ -56,6 +56,7 @@ static class Spoken
         Expect(strong.Recommend(true, "fr").Name == "Cohere Transcribe 2" && small.Recommend(false, "fr").Name == "Parakeet Ultra", "recommendation");
         var before = Options.Read("""{"ModelIndex":0,"Language":1,"Mode":1,"Shortcut":"Ctrl+F8","Configured":true,"Corrections":{"Words":["Nexko"]}}""");
         Expect(before.ModelId == "tiny" && before.Speech == "fr" && before.Mode == 1 && before.Shortcut == "Ctrl+F8" && before.Corrections.Words.Single() == "Nexko", "migration");
+        Expect(new Options().Mode == 1 && Options.Read("{}").Mode == 0 && Options.Read("""{"Mode":0}""").Mode == 0, "shortcut mode kept");
         Expect(Options.Read(JsonSerializer.Serialize(new Options { ModelId = "tiny", Speech = "ja", Language = 1 })).Speech == "ja", "saved language");
         Expect(before.Duration == 400 && Options.Read("""{"Duration":1500}""").Duration == 1500 && Options.Read("""{"Duration":-5}""").Duration == 400 && Options.Read("""{"Duration":90000}""").Duration == 400, "writing time");
         Expect(strong.Recommend(true, "fr", 800L << 20) is { Featured: true } light && light.Bytes <= 800L << 20 && strong.Recommend(true, "fr", light.Bytes - 1).Bytes < light.Bytes, "lighter choice");

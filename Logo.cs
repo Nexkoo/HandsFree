@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Collections.Generic;
 using System.Text;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -47,9 +47,9 @@ sealed class Logo : FrameworkElement
         static double Ripple(double d, double phase) => Math.Min(1, d / 70) * (3 + 9 * Math.Exp(-d / 230)) *
             (.55 * Math.Sin(d / 17 + phase) + .3 * Math.Sin(d / 9.7 + 2 * phase + 1) + .35 * Math.Sin(d / 41 + 3 * phase));
         const int reach = 1500, step = 5;
-        for (int d = reach; d > 0; d -= step) path.Append(CultureInfo.InvariantCulture, $"{(d == reach ? 'M' : 'L')}{52 - d} {310 + Ripple(d, 0):0.##}");
+        for (int d = reach; d > 0; d -= step) path.Append(FormattableString.Invariant($"{(d == reach ? 'M' : 'L')}{52 - d} {310 + Ripple(d, 0):0.##}"));
         path.Append(WavePath);
-        for (int d = step; d <= reach; d += step) path.Append(CultureInfo.InvariantCulture, $"L{608.4 + d} {310 + Ripple(d, 2.1):0.##}");
+        for (int d = step; d <= reach; d += step) path.Append(FormattableString.Invariant($"L{608.4 + d} {310 + Ripple(d, 2.1):0.##}"));
         return path.ToString();
     }
     static Brush Fade()
@@ -59,10 +59,70 @@ sealed class Logo : FrameworkElement
         brush.Freeze(); return brush;
     }
 
+    // The same line in motion, for the installation and the first launch. At rest, 0 crosses the window and 1 is back where the hand starts.
+    // The hand is then drawn in one stroke, the microphone fills up, and the line follows a voice.
+    public double? Rest = null;
+    public double Drawn = 1, Filled = 1, Voice = 1, Aim = 1;
+    public Brush? Tint = null;
+    double time;
+    static readonly Lazy<(Point[] Points, double[] At)> stroke = new(() => Walk("M38 555.5H266" + HandPath.Substring("F1M266 555.5".Length) + "H622")), fold = new(() => Walk(CreasePath));
+    static (Point[], double[]) Walk(string data)
+    {
+        var points = new List<Point>(); var at = new List<double>();
+        foreach (var figure in Geometry.Parse(data).GetFlattenedPathGeometry(.05, ToleranceType.Absolute).Figures)
+            foreach (var point in figure.Segments.SelectMany(s => s is PolyLineSegment many ? many.Points : Enumerable.Repeat(((LineSegment)s).Point, 1)).Prepend(figure.StartPoint))
+            {
+                at.Add(points.Count == 0 ? 0 : at[at.Count - 1] + (point - points[points.Count - 1]).Length); points.Add(point);
+            }
+        return (points.ToArray(), at.ToArray());
+    }
+    internal static Geometry Part((Point[] Points, double[] At) track, double share)
+    {
+        double end = track.At[track.At.Length - 1] * Math.Max(0, Math.Min(1, share)); int n = 1;
+        var part = new StreamGeometry();
+        using (var pen = part.Open())
+        {
+            pen.BeginFigure(track.Points[0], false, false);
+            for (; n < track.Points.Length && track.At[n] <= end; n++) pen.LineTo(track.Points[n], true, true);
+            if (n < track.Points.Length && end > track.At[n - 1]) pen.LineTo(track.Points[n - 1] + (track.Points[n] - track.Points[n - 1]) * ((end - track.At[n - 1]) / (track.At[n] - track.At[n - 1])), true, true);
+        }
+        part.Freeze(); return part;
+    }
+    Geometry Resting(double back)
+    {
+        double from = -420 + 458 * back, to = 1070 - 1032 * back, y = 310 + 245.5 * back;
+        var rest = new StreamGeometry();
+        using (var pen = rest.Open())
+            for (double x = from; x <= to; x += 6)
+            {
+                var point = new Point(x, y + (1 - back) * (3.2 * Math.Sin(x / 19 + time / 900) + 2 * Math.Sin(x / 43 - time / 1300)));
+                if (x == from) pen.BeginFigure(point, false, false); else pen.LineTo(point, true, true);
+            }
+        rest.Freeze(); return rest;
+    }
+    internal static void Check()
+    {
+        var whole = stroke.Value; double length = whole.At[whole.At.Length - 1];
+        if (length < 1500 || Part(whole, 1).Bounds != Part(whole, 2).Bounds || Math.Abs(Part(whole, 1).Bounds.Right - 622) > .01 || Part(whole, 100 / length).Bounds.Right is < 137.9 or > 138.1) throw new Exception("Logo stroke");
+    }
+
     readonly Brush ink, paper;
-    public Logo(Brush ink, Brush paper)
+    public Logo(Brush ink, Brush paper, bool moving = false)
     {
         (this.ink, this.paper) = (ink, paper);
+        if (moving)
+        {
+            var clock = new Stopwatch();
+            void Beat(object? sender, EventArgs e)
+            {
+                double past = clock.Elapsed.TotalMilliseconds; clock.Restart(); if (Look.Motion) time += past;
+                // Quick to rise and slower to fall, like the needle of a meter.
+                double next = Voice + (Aim - Voice) * (1 - Math.Exp(-past / (Aim > Voice ? 35 : 140)));
+                if (Math.Abs(next - Voice) < .0005 && Rest == null) return;
+                Voice = next; InvalidateVisual();
+            }
+            Loaded += (_, _) => { CompositionTarget.Rendering -= Beat; CompositionTarget.Rendering += Beat; }; Unloaded += (_, _) => CompositionTarget.Rendering -= Beat;
+        }
         ClipToBounds = true;
         System.Windows.Automation.AutomationProperties.SetName(this, "HandsFree");
     }
@@ -77,12 +137,24 @@ sealed class Logo : FrameworkElement
         }
         var pen = Stroke(ink, Line);
         dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, (ActualWidth - 652 * scale) / 2, (ActualHeight - 480 * scale) / 2 - 85 * scale));
-        dc.PushOpacityMask(fade); dc.DrawGeometry(null, pen, line); dc.Pop();
-        // The paper around the hand keeps the line from touching it.
-        dc.DrawGeometry(paper, Stroke(paper, Line + 7), hand);
-        dc.DrawGeometry(null, pen, hand); dc.DrawGeometry(null, pen, crease); dc.DrawGeometry(null, pen, floor);
+        if (Rest is double back) { dc.PushOpacityMask(fade); dc.DrawGeometry(null, pen, Resting(back)); dc.Pop(); dc.Pop(); return; }
+        if (Filled > 0)
+        {
+            dc.PushOpacityMask(fade); dc.PushOpacity(Math.Min(1, Filled * 2));
+            dc.DrawGeometry(null, Tint == null ? pen : Stroke(Tint, Line), Voice == 1 ? line : new GeometryGroup { Children = { line }, Transform = new MatrixTransform(1, 0, 0, Math.Max(.001, Voice), 0, 310 * (1 - Voice)) });
+            dc.Pop(); dc.Pop();
+            // The paper around the hand keeps the line from touching it.
+            dc.DrawGeometry(paper, Stroke(paper, Line + 7), hand);
+        }
+        if (Drawn >= 1) { dc.DrawGeometry(null, pen, hand); dc.DrawGeometry(null, pen, crease); dc.DrawGeometry(null, pen, floor); }
+        else
+        {
+            if (Drawn > 0) dc.DrawGeometry(null, pen, Part(stroke.Value, Drawn));
+            if (Drawn > .9) dc.DrawGeometry(null, pen, Part(fold.Value, (Drawn - .9) * 10));
+        }
+        dc.PushClip(new RectangleGeometry(new(200, 560 - 360 * Filled, 300, 360 * Filled)));
         dc.DrawGeometry(paper, null, body); dc.DrawGeometry(ink, null, mic);
-        dc.Pop();
+        dc.Pop(); dc.Pop();
     }
 
     public static Path Icon(double size, Geometry data)

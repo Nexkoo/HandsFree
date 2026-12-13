@@ -2,6 +2,16 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.8.0
+
+- Installation en un clic, dans une fenêtre aux couleurs de HandsFree. Le trait du logo se dessine à mesure que les fichiers sont copiés, puis l’application s’ouvre au même endroit. Le raccourci du Bureau n’est plus proposé ; celui du menu Démarrer reste créé.
+- Premier lancement en quatre étapes : micro, modèle, première dictée, fin.
+- Le trait du logo réagit en direct à la voix pendant l’essai du micro. Un micro muet, trop faible ou absent est signalé.
+- La première dictée est réelle : même raccourci, même moteur et même écriture que dans les autres applications. L’écran précise que cet essai utilise le petit modèle fourni et quel modèle plus précis prendra le relais.
+- Le raccourci fonctionne par défaut en mode **Basculer** : un appui pour parler, un autre pour terminer. Les réglages existants ne changent pas.
+- Désinstallation dans le même style, avec le choix d’effacer les modèles ou les données personnelles.
+- La fenêtre s’adapte à la hauteur des petits écrans.
+
 ## 1.7.0
 
 - Mises à jour intégrées : HandsFree cherche une nouvelle version au démarrage puis chaque jour, la télécharge et vérifie son empreinte. **Installer** la met en place et rouvre l’application. Rien ne s’installe sans clic ni pendant une dictée. La recherche automatique se désactive dans **Réglages → Application**.

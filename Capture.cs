@@ -142,7 +142,7 @@ partial class MainWindow
     readonly Capture audio = new();
     static string[] Microphones() => Enumerable.Range(0, WaveIn.DeviceCount).Select(i => WaveIn.GetCapabilities(i).ProductName).ToArray();
     string[] microphones = [];
-    void MicSelector()
+    ComboBox MicChoice(Action? then = null)
     {
         try { microphones = Microphones(); } catch (NAudio.MmException) { microphones = []; }
         if (o.MicName == null && o.Microphone > 0 && o.Microphone <= microphones.Length) o.MicName = microphones[o.Microphone - 1];
@@ -152,10 +152,14 @@ partial class MainWindow
         {
             current = labels.Length; labels = [.. labels, T("Déconnecté · ", "Offline · ") + o.MicName];
         }
-        Select("Microphone", labels, current, i =>
+        return Choice("Microphone", labels, current, i =>
         {
-            if (i <= microphones.Length) { o.Microphone = i; o.MicName = i == 0 ? null : microphones[i - 1]; }
+            if (i <= microphones.Length) { o.Microphone = i; o.MicName = i == 0 ? null : microphones[i - 1]; then?.Invoke(); }
         });
+    }
+    void MicSelector()
+    {
+        Option("Microphone", null, MicChoice());
         Button test = ButtonOf(T("Tester le micro", "Test the microphone"), () => { }, true);
         test.Margin = new();
         MicTest(Option(T("Vérifier que le micro capte ta voix", "Check that the microphone hears you"), null, test), test);
@@ -187,17 +191,23 @@ partial class MainWindow
         double loudest = 0;
         try
         {
-            using var mic = new WaveInEvent { DeviceNumber = MicIndex(), WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
-            mic.DataAvailable += (_, e) =>
-            {
-                int top = 0;
-                for (int i = 0; i + 1 < e.BytesRecorded; i += 2) top = Math.Max(top, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
-                Dispatcher.InvokeAsync(() => { loudest = Math.Max(loudest, top / 32768d); show(Math.Min(100, top / 131d)); });
-            };
-            mic.StartRecording(); await Task.Delay(3000); mic.StopRecording();
+            using var mic = OpenMic(peak => { loudest = Math.Max(loudest, peak); show(Math.Min(100, peak * 250)); });
+            await Task.Delay(3000); mic.StopRecording();
         }
         catch (Exception e) when (e is NAudio.MmException or IOException) { Error(e); }
         return loudest;
+    }
+    // Gives the loudest sample of every 50 ms, from 0 to 1.
+    WaveInEvent OpenMic(Action<double> peak)
+    {
+        var mic = new WaveInEvent { DeviceNumber = MicIndex(), WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
+        mic.DataAvailable += (_, e) =>
+        {
+            int top = 0;
+            for (int i = 0; i + 1 < e.BytesRecorded; i += 2) top = Math.Max(top, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
+            Dispatcher.InvokeAsync(() => peak(top / 32768d));
+        };
+        try { mic.StartRecording(); return mic; } catch { mic.Dispose(); throw; }
     }
     void RefreshMics()
     {
@@ -207,7 +217,9 @@ partial class MainWindow
             {
                 interrupted = true; Stop();
             }
-            else if (!busy && page is 0 or 2 or SetupPage) Draw();
+            else if (!busy && page is 0 or 2) Draw();
+            // The default microphone may have changed: listen again.
+            else if (page == SetupPage && step == 0) { Deafen(); Draw(); }
         }
         catch (NAudio.MmException e) { Error(e); }
     }

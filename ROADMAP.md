@@ -1,6 +1,6 @@
 # Feuille de route
 
-La 1.7.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.8.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
 ## 1.3.0 — Transcription progressive (implémentée et essayée au micro)
 
@@ -39,7 +39,11 @@ Direction « Un seul trait » d’après le logo du propriétaire, écrans réor
 
 Recherche, téléchargement et installation des nouvelles versions, menu de la zone de notification redessiné. La publication des releases reste à décider.
 
-## 1.8.0 — Traductions de l’interface (prochaine étape)
+## 1.8.0 — Installation et premier lancement (implémentée)
+
+Fenêtre d’installation et de désinstallation dessinée autour du logo, premier lancement en quatre étapes avec micro et dictée réels.
+
+## 1.9.0 — Traductions de l’interface (prochaine étape)
 
 Viser les 30 langues d’interface de Handy, arabe et hébreu de droite à gauche compris, après la refonte des écrans pour ne pas traduire deux fois. Prévoir une relecture par des locuteurs natifs.
 

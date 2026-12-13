@@ -1,4 +1,4 @@
-# Architecture de HandsFree 1.7.0
+# Architecture de HandsFree 1.8.0
 
 ## Du raccourci au champ de texte
 
@@ -60,9 +60,12 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 | [MainWindow.cs](MainWindow.cs) | Navigation, réglages, modèles, historique et tests WPF |
 | [TrayMenu.cs](TrayMenu.cs) | Menu de l’icône près de l’horloge |
 | [Updates.cs](Updates.cs) | Recherche, téléchargement, vérification et installation des nouvelles versions |
-| [Presentation.cs](Presentation.cs) et [Buttons.xaml](Buttons.xaml) | Assistant, accueil, capsule sans activation et styles |
-| [Theme.cs](Theme.cs) | Couleurs, polices, barre de titre et éléments communs des pages |
-| [Logo.cs](Logo.cs) | Dessin vectoriel du logo et icône de la zone de notification |
+| [Presentation.cs](Presentation.cs) et [Buttons.xaml](Buttons.xaml) | Accueil, capsule sans activation et styles |
+| [Welcome.cs](Welcome.cs) | Premier lancement : micro, modèle, première dictée, choix finaux |
+| [Install.cs](Install.cs) | Fenêtre d’installation et de désinstallation, programme distinct |
+| [Look.cs](Look.cs) | Couleurs, polices, boutons, étapes et animations communs à l’application et à l’installateur |
+| [Theme.cs](Theme.cs) | Barre de titre et éléments communs des pages |
+| [Logo.cs](Logo.cs) | Dessin vectoriel et animé du logo, icône de la zone de notification |
 | [DictionaryPage.cs](DictionaryPage.cs) | Édition des mots et des substitutions |
 | [Vocabulary.cs](Vocabulary.cs) | Recherche des mots attendus par prononciation approchée |
 | [Comparison.cs](Comparison.cs) | Comparaison des modèles installés et distance d’édition sur les mots |
@@ -92,4 +95,6 @@ Un téléchargement n’utilise pas `busy`, réservé au micro, au test de vites
 | `%LOCALAPPDATA%\HandsFree\models` | Modèles optionnels et téléchargements en cours |
 | `.cache` et `dist` dans le dépôt | Ressources de compilation et livrables locaux ignorés par Git |
 
-Le choix de modèle est enregistré dans `ModelId`, le nom du fichier pour le catalogue. `ModelIndex` et `Language` ne servent qu’à lire une configuration antérieure à la 1.4.0 : ne pas déplacer les cinq premiers modèles de `Model.All`. `Catalog.json` est dérivé de `src-tauri/src/catalog/catalog.json` de Handy 0.10.3 (MIT), avec des descriptions propres à HandsFree. Une mise à jour d’un fichier de modèle change son nom ou son empreinte : vérifier les modèles déjà installés. [build.ps1](build.ps1) génère le manifeste de suppression utilisé par [setup.nsi](setup.nsi). L’installateur envoie le message `0x8002` à la fenêtre pour fermer l’application avec l’accord de l’utilisateur. Il est ignoré pendant une dictée. L’utilisateur choisit séparément de supprimer les modèles supplémentaires, les préférences et l’historique. Voir [THIRD-PARTY.md](THIRD-PARTY.md) pour les licences.
+Le choix de modèle est enregistré dans `ModelId`, le nom du fichier pour le catalogue. `ModelIndex` et `Language` ne servent qu’à lire une configuration antérieure à la 1.4.0 : ne pas déplacer les cinq premiers modèles de `Model.All`. `Catalog.json` est dérivé de `src-tauri/src/catalog/catalog.json` de Handy 0.10.3 (MIT), avec des descriptions propres à HandsFree. Une mise à jour d’un fichier de modèle change son nom ou son empreinte : vérifier les modèles déjà installés. [build.ps1](build.ps1) génère le manifeste de suppression utilisé par [setup.nsi](setup.nsi). L’installateur envoie le message `0x8002` à la fenêtre pour fermer l’application avec l’accord de l’utilisateur. Il est ignoré pendant une dictée. Voir [THIRD-PARTY.md](THIRD-PARTY.md) pour les licences.
+
+Sans `/S`, l’installateur NSIS extrait `HandsFreeSetup.exe` dans un dossier temporaire et lui laisse la main. Ce programme WPF est compilé par `build.ps1` depuis [Install.cs](Install.cs), [Look.cs](Look.cs) et [Logo.cs](Logo.cs) pour le .NET Framework 4.8 fourni par Windows 11 : ces trois fichiers ne doivent pas employer d’API propre à .NET 10. Il relance l’installateur avec `/S`, lit sa progression dans les octets écrits par ce processus, puis ouvre l’application avec `--at=gauche,haut` et se ferme quand elle est visible. S’il ne peut pas s’ouvrir, les pages NSIS classiques prennent le relais. Les mises à jour automatiques passent par `/S` et ne l’utilisent pas. À la désinstallation, `/MODELS` et `/SETTINGS` ajoutent la suppression des modèles et des données personnelles.

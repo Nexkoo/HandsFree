@@ -81,9 +81,28 @@ FunctionEnd
 !macroend
 !insertmacro Return ""
 !insertmacro Return "un."
+; The window people see, Install.cs. It runs this same file again with /S. The pages above only serve if it cannot open.
+!macro Front ARGUMENTS
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\HandsFreeSetup.exe" ".cache\front\HandsFreeSetup.exe"
+  File "/oname=$PLUGINSDIR\Buttons.xaml" "Buttons.xaml"
+  File "/oname=$PLUGINSDIR\SourceSans3-Regular.ttf" ".cache\fonts\SourceSans3-Regular.ttf"
+  File "/oname=$PLUGINSDIR\SourceSans3-Semibold.ttf" ".cache\fonts\SourceSans3-Semibold.ttf"
+  File "/oname=$PLUGINSDIR\Literata36pt-Medium.ttf" ".cache\fonts\Literata36pt-Medium.ttf"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\HandsFreeSetup.exe" ${ARGUMENTS}' $0
+  ${IfNot} ${Errors}
+  ${AndIf} $0 == 0
+    SetErrorLevel 0
+    Quit
+  ${EndIf}
+!macroend
 Function .onInit
   ${IfNot} ${RunningX64}
     Abort
+  ${EndIf}
+  ${IfNot} ${Silent}
+    !insertmacro Front '"$EXEPATH" "$INSTDIR" ${TOTAL} ${VERSION}'
   ${EndIf}
   ${GetParameters} $0
   ${GetOptions} $0 "/UPDATE=" $Updating
@@ -94,9 +113,6 @@ Function .onInstSuccess
 FunctionEnd
 Function .onInstFailed
   Call Return
-FunctionEnd
-Function un.onInit
-  !insertmacro CheckRunning "un."
 FunctionEnd
 
 Section "HandsFree + Whisper Tiny"
@@ -129,7 +145,7 @@ Section "un.HandsFree"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
-Section /o "un.Modèles / Models"
+Section /o "un.Modèles / Models" Models
   Delete "$LOCALAPPDATA\HandsFree\models\ggml-*.bin"
   Delete "$LOCALAPPDATA\HandsFree\models\ggml-*.bin.part"
   Delete "$LOCALAPPDATA\HandsFree\models\ggml-*.bin.import"
@@ -151,14 +167,33 @@ Section /o "un.Modèles / Models"
   RMDir "$LOCALAPPDATA\HandsFree\models\parakeet-ultra"
   RMDir "$LOCALAPPDATA\HandsFree\models"
 SectionEnd
-Section /o "un.Préférences / Settings"
+Section /o "un.Préférences / Settings" Settings
   Delete "$LOCALAPPDATA\HandsFree\config.json"
   Delete "$LOCALAPPDATA\HandsFree\config.json.new"
 SectionEnd
-Section /o "un.Historique / History"
+Section /o "un.Historique / History" Journal
   Delete "$LOCALAPPDATA\HandsFree\history.json"
   Delete "$LOCALAPPDATA\HandsFree\history.json.new"
 SectionEnd
 Function un.onUninstSuccess
   RMDir "$LOCALAPPDATA\HandsFree"
+FunctionEnd
+; After the sections, whose numbers it uses.
+Function un.onInit
+  ${IfNot} ${Silent}
+    !insertmacro Front '/remove "$INSTDIR\Uninstall.exe" "$INSTDIR"'
+  ${EndIf}
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/MODELS" $1
+  ${IfNot} ${Errors}
+    !insertmacro SelectSection ${Models}
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/SETTINGS" $1
+  ${IfNot} ${Errors}
+    !insertmacro SelectSection ${Settings}
+    !insertmacro SelectSection ${Journal}
+  ${EndIf}
+  !insertmacro CheckRunning "un."
 FunctionEnd

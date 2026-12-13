@@ -18,11 +18,11 @@ partial class MainWindow
     void Begin(string message)
     {
         timer.Interval = TimeSpan.FromMilliseconds(35);
-        busy = true; pages.IsEnabled = menu.IsEnabled = false;
+        busy = true; pages.IsEnabled = menu.IsEnabled = Practicing;
         work = new();
         status.Text = message;
         cancel.Content = T("Annuler", "Cancel");
-        cancel.Visibility = Visibility.Visible;
+        cancel.Visibility = Practicing ? Visibility.Collapsed : Visibility.Visible;
     }
     void Finish()
     {
@@ -125,7 +125,7 @@ partial class MainWindow
         if (w == 2) Cancel();
         else if (w == 1)
         {
-            if (!busy) { if (page == SetupPage) Restore(); else Start(); }
+            if (!busy) { if (page != SetupPage) Start(); else if (Practicing && IsActive) StartPractice(); else Restore(); }
             // Dictating matters more than a speed test, which can run again later.
             else if (testing) { interruptTest = true; work?.Cancel(); }
             else if (recording != null && (o.Mode == 1 || (o.Mode == 2 && released))) Stop();
@@ -145,6 +145,8 @@ partial class MainWindow
         {
             var elapsed = DateTime.Now - started;
             UpdateOverlay(elapsed);
+            if (Practicing && stage != null) stage.Aim = audio.Level;
+            if (Practicing) ShowKeys();
             bool up = !released && !Desktop.Down(hotkey);
             released |= up;
             // In automatic mode a long press ends on release, a short one waits for the next press.
@@ -160,7 +162,7 @@ partial class MainWindow
     void Start()
     {
         target = Desktop.Current();
-        if (target.Window == 0 || target.Window == handle) { status.Text = T("Sélectionne un champ dans une autre application.", "Focus another app first."); return; }
+        if (target.Window == 0 || target.Window == handle && !Practicing) { status.Text = T("Sélectionne un champ dans une autre application.", "Focus another app first."); return; }
         Begin(T("Écoute…", "Listening…"));
 
         if (!Desktop.Escape(handle)) status.Text = T("Échap indisponible, utilise Annuler.", "Esc unavailable, use Cancel.");
@@ -208,7 +210,7 @@ partial class MainWindow
         if (recording == null) return;
         recording.Dispose(); recording = null; Unmute();
         if (o.Sounds) System.Media.SystemSounds.Beep.Play();
-        string pending = "";
+        string pending = ""; string? written = null;
         try
         {
             var sw = Stopwatch.StartNew();
@@ -228,7 +230,7 @@ partial class MainWindow
             long ms = sw.ElapsedMilliseconds;
             if (pending.Length == 0) { Say(status.Text = T("Aucune voix détectée", "No speech detected")); return; }
             await Desktop.Insert(target, o.TrailingSpace && o.Submit == 0 ? pending + " " : pending, o.Paste ? Insertion.Paste : o.TypeOnly ? Insertion.Type : Insertion.Fast, o.Duration, work!.Token);
-            pending = ""; lastText = transcription;
+            pending = ""; lastText = written = transcription;
             // The text is already in the field. Nothing below may report the dictation as failed.
             bool extras = (o.Submit == 0 || Desktop.Submit(target, o.Submit == 2)) & (!o.CopyResult || Desktop.Copy(transcription));
             Say(T("Texte écrit", "Text entered")); tick.Visibility = Visibility.Visible;
@@ -246,7 +248,7 @@ partial class MainWindow
             else
             {
                 Error(e); Say(T("Vérifie HandsFree", "Check HandsFree"));
-                if (pending.Length > 0)
+                if (pending.Length > 0 && !Practicing)
                 {
                     recovery.Text = pending + (recovery.Text.Length == 0 ? "" : Environment.NewLine + recovery.Text); recovery.Visibility = clearRecovery.Visibility = Visibility.Visible;
                     status.Text = T("Dictée interrompue. Vérifie le texte récupéré.", "Interrupted. Review the recovered text.");
@@ -259,6 +261,7 @@ partial class MainWindow
             audio.Clear(); live = null;
             if (o.Memory == 0) engine.Dispose();
             unloadAt = DateTime.Now.AddMinutes(o.IdleMinutes); Finish();
+            if (Practicing) EndPractice(written, pending);
         }
     }
 }

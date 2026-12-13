@@ -47,14 +47,22 @@ Get-ChildItem $release -Recurse -Directory | Sort-Object FullName -Descending | 
 } | Add-Content .cache\remove.nsh -Encoding UTF8
 & .cache\release\HandsFree.exe --test cpu | Out-Host
 if ($LASTEXITCODE) {throw 'Whisper CPU smoke test'}
-$version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
 & .cache\release\HandsFree.exe --test-ui | Out-Host
 if ($LASTEXITCODE) {throw 'WPF'}
 if (Test-Path dist/models/parakeet-ultra) {
     & .cache\release\HandsFree.exe --test-parakeet "$PWD\dist\models\parakeet-ultra" | Out-Host
     if ($LASTEXITCODE) {throw 'Parakeet Ultra'}
 }
-& .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /INPUTCHARSET UTF8 setup.nsi
+$version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
+# The installer window runs on the .NET Framework of Windows 11, without any file of its own.
+New-Item .cache\front -ItemType Directory -Force | Out-Null
+$framework = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$compiler = Join-Path (Split-Path (Get-Command dotnet).Source) "sdk\$(dotnet --version)\Roslyn\bincore\csc.dll"
+$parts = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Xaml','System.Xml','WPF\WindowsBase','WPF\PresentationCore','WPF\PresentationFramework' | ForEach-Object {"/r:$framework\$_.dll"}
+dotnet $compiler /nologo /noconfig /nostdlib /deterministic /optimize /langversion:latest /nullable:enable /define:SETUP /target:winexe /platform:x64 /win32icon:logo.ico /out:.cache\front\HandsFreeSetup.exe $parts Install.cs Look.cs Logo.cs
+if ($LASTEXITCODE) {throw 'Installer window'}
+$total = (Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | Measure-Object Length -Sum).Sum
+& .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /DTOTAL=$total /INPUTCHARSET UTF8 setup.nsi
 if ($LASTEXITCODE) {throw 'NSIS'}
 Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin','.onnx','.txt' | Where-Object Name -ne 'SHA256SUMS.txt' | Get-FileHash | ForEach-Object {
     "$($_.Hash)  $($_.Path.Substring($PSScriptRoot.Length+6))"

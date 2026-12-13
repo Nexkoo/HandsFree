@@ -27,6 +27,7 @@ partial class MainWindow
     readonly TranslateTransform transferShift = new(0, DockHeight);
     void DrawTransfer()
     {
+        if (Practicing) SayTrial();
         if (queue.Count > 0)
         {
             string name = queue[0].Model.Name; bool focused = transferLine.IsKeyboardFocusWithin;
@@ -105,7 +106,7 @@ partial class MainWindow
     void Refresh()
     {
         if (page == 1 && modelList != null) RenderModels(modelList);
-        else if (page is 0 or 2) Draw();
+        else if (page is 0 or 2 || page == SetupPage && step == 1) Draw();
     }
     async Task RunQueue()
     {
@@ -153,8 +154,8 @@ partial class MainWindow
         DrawTransfer();
         if (!done) { Refresh(); return; }
         if (!IsVisible && !o.HideTray) tray.ShowBalloonTip(3000, "HandsFree", m.Name + T(" est prêt.", " is ready."), System.Windows.Forms.ToolTipIcon.Info);
-        // A dictation or a test in progress keeps its engine.
-        while (busy && !exiting) await Task.Delay(200);
+        // A dictation or a test in progress keeps its engine, and so does the first launch.
+        while ((busy || page == SetupPage) && !exiting) await Task.Delay(200);
         if (exiting) return;
         // Another choice made in the meantime wins.
         if (Active.Id == before) Choose(m);

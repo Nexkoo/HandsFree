@@ -1,4 +1,4 @@
-# HandsFree 1.7.0
+# HandsFree 1.8.0
 
 Dictée locale dans une centaine de langues pour Windows 11 x64, avec une interface en français et en anglais. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et transcribe.cpp.
 
@@ -6,11 +6,11 @@ Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[arc
 
 ## Première utilisation
 
-1. Lancer `dist\HandsFree-1.7.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
-2. Ouvrir HandsFree depuis le menu Démarrer. Au premier lancement, vérifier la langue et le micro, puis choisir **Installer et commencer**. Le modèle conseillé pour le PC se télécharge en arrière-plan et prend ensuite le relais. Un modèle plus léger et un départ **Sans téléchargement** sont aussi proposés. **Tester le micro** affiche le niveau sonore pendant trois secondes, sans rien enregistrer. Une mise à niveau conserve les préférences et peut relancer le test de vitesse sur un extrait fourni, sans activer le micro.
-3. Placer le curseur dans le Bloc-notes. Maintenir **Ctrl + Alt + Espace**, parler, puis relâcher les touches. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
-4. Ouvrir Réglages pour changer de micro, régler le thème ou choisir le mode bascule. **Langue dictée** propose les langues connues du modèle actif, ou une détection automatique. En mode bascule, un appui lance la dictée et le suivant l’arrête. Le mode Auto combine les deux : un appui de plus de 0,4 seconde s’arrête au relâchement, un appui court attend l’appui suivant. Pour changer le raccourci, cliquer dans le champ, appuyer sur les touches puis valider. Il faut Ctrl, Alt ou Windows, sauf pour F1 à F24.
-5. Fermer la fenêtre réduit HandsFree dans la zone de notification. Un clic droit sur l’icône permet de copier la dernière dictée, de changer de modèle ou de micro et de chercher une mise à jour. La dernière dictée reste seulement en mémoire, jusqu’à la suivante. Utiliser **Quitter**, dans ce menu ou en bas des Réglages, avant une désinstallation.
+1. Lancer `dist\HandsFree-1.8.0-x64-setup.exe`, puis **Installer**. L’exécutable local est non signé : Windows peut afficher un avertissement avant de l’ouvrir. Le logo se dessine pendant la copie des fichiers, puis HandsFree s’ouvre. Tiny et le moteur de transcription sont inclus.
+2. Suivre les quatre étapes. **Micro** : parler, le trait suit la voix en direct et rien n’est enregistré. **Modèle** : le modèle conseillé se télécharge en arrière-plan ; un modèle plus léger et un départ **Sans téléchargement** sont aussi proposés. **Première dictée** : appuyer sur le raccourci, parler, appuyer à nouveau : le texte est transcrit sur le PC par Whisper Tiny et s’écrit dans la fenêtre. **Fin** : démarrage avec Windows et mises à jour. Le modèle téléchargé prend ensuite le relais. Une mise à niveau conserve les préférences et ne montre pas ces étapes.
+3. Placer le curseur dans le Bloc-notes. Appuyer sur **Ctrl + Alt + Espace**, parler, puis appuyer à nouveau. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
+4. Ouvrir Réglages pour changer de micro, régler le thème ou choisir le comportement du raccourci. **Langue dictée** propose les langues connues du modèle actif, ou une détection automatique. **Basculer**, le choix par défaut, lance la dictée au premier appui et l’arrête au suivant. **Maintenir** écoute tant que les touches sont enfoncées. Le mode Auto combine les deux : un appui de plus de 0,4 seconde s’arrête au relâchement, un appui court attend l’appui suivant. Pour changer le raccourci, cliquer dans le champ, appuyer sur les touches puis valider. Il faut Ctrl, Alt ou Windows, sauf pour F1 à F24.
+5. Fermer la fenêtre réduit HandsFree dans la zone de notification. Un clic droit sur l’icône permet de copier la dernière dictée, de changer de modèle ou de micro et de chercher une mise à jour. La dernière dictée reste seulement en mémoire, jusqu’à la suivante.
 
 ## Réglages ajoutés en 1.3.1
 
@@ -74,7 +74,7 @@ L’audio reste en mémoire. La transcription fonctionne hors ligne. Seul un té
 
 La dictée s’arrête au bout d’une heure. Sans l’option temps réel, le moteur traite des segments d’au plus 150 secondes, coupés à une pause après deux minutes. Avec elle, les segments durent de 8 à 28 secondes. Sans pause, la coupe se fait au moment le plus calme et peut affecter un mot. L’audio non compressé occupe environ 110 Mio par heure avant le traitement. Un changement de fenêtre bloque l’insertion et rend le texte récupérable dans HandsFree. Les champs ayant des identifiants Windows distincts sont également vérifiés. Plusieurs champs web peuvent partager le même identifiant. Le texte récupéré reste en mémoire jusqu’à son effacement manuel ou la fermeture du logiciel. Les applications lancées en administrateur peuvent refuser la saisie. **Réglages → Écriture du texte** propose trois modes. **Progressive** vise une durée maximale, 0,4 seconde par défaut et réglable de 0,1 à 3 secondes : un texte court est tapé, un texte long est tapé au début puis collé. Échap arrête l’écriture en cours. **Collage direct** colle tout. **Frappe seule** n’utilise jamais le presse-papiers et sa durée dépend de la longueur et de l’application. Le collage par Ctrl+V utilise temporairement le presse-papiers Windows. Choisir **Frappe seule** pour les applications qui n’acceptent pas Ctrl+V, comme certains terminaux. Des gestionnaires tiers peuvent lire son contenu et la restauration des formats complexes peut échouer. La confidentialité du texte inséré dépend ensuite de l’application destinataire.
 
-Pour désinstaller, ouvrir **Paramètres Windows → Applications → Applications installées → HandsFree**. Les modèles téléchargés, les préférences et l’historique ont chacun une case de suppression indépendante.
+Pour désinstaller, ouvrir **Paramètres Windows → Applications → Applications installées → HandsFree**. HandsFree se ferme tout seul. Deux choix facultatifs effacent les modèles téléchargés, puis les réglages, le dictionnaire et l’historique. Sans eux, tout est conservé pour une prochaine installation.
 
 ## Nouveautés de la 1.1.0
 
