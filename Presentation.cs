@@ -73,13 +73,10 @@ partial class MainWindow
         if (o.Position == HiddenOverlay) return;
         fadeTimer.Stop();
         bool text = o.Live && o.Preview;
-        overlay.Width = text ? 560 : 340; overlay.Height = text ? 140 : 60;
-        caption.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        caption.Height = 69; caption.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
         ShowText("", text ? T("Le texte apparaîtra ici.", "Your text will appear here.") : "");
         Desktop.HideFromCapture(new System.Windows.Interop.WindowInteropHelper(overlay).EnsureHandle(), text);
-        var area = SystemParameters.WorkArea;
-        overlay.Left = area.Left + (area.Width - overlay.Width) / 2;
-        overlay.Top = o.Position switch { 1 => area.Top + 32, 2 => area.Top + (area.Height - overlay.Height) / 2, _ => area.Bottom - 46 - overlay.Height };
+        PlaceOverlay(text ? 560 : 340, text ? 140 : 60);
         dismiss.Visibility = waveBox.Visibility = Visibility.Visible; tick.Visibility = Visibility.Collapsed;
         System.Windows.Automation.AutomationProperties.SetName(dismiss, T("Annuler la dictée", "Cancel dictation"));
         Array.Clear(levels); wave.Points.Clear(); wave.Stroke = Listening;
@@ -87,6 +84,21 @@ partial class MainWindow
         overlay.BeginAnimation(OpacityProperty, null);
         if (Motion) overlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(135)));
         overlay.Show();
+    }
+    void PlaceOverlay(double width, double height)
+    {
+        overlay.Width = width; overlay.Height = height;
+        var area = SystemParameters.WorkArea;
+        overlay.Left = area.Left + (area.Width - width) / 2;
+        overlay.Top = o.Position switch { 1 => area.Top + 32, 2 => area.Top + (area.Height - height) / 2, _ => area.Bottom - 46 - height };
+    }
+    // One line under the voice. With the live text, it stands there until the first words.
+    void ShowHint(string? hint)
+    {
+        if (!overlay.IsVisible) return;
+        if (o.Live && o.Preview) { if (hint != null && settled.Text.Length == 0) ShowText("", hint); return; }
+        ShowText(hint ?? "", ""); caption.Height = 23; caption.Visibility = hint == null ? Visibility.Collapsed : Visibility.Visible;
+        PlaceOverlay(340, hint == null ? 60 : 96);
     }
     // Words use the title face. The clock keeps figures of equal width, so it does not shake.
     void Say(string text, bool clock = false)

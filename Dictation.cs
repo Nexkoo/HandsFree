@@ -125,6 +125,7 @@ partial class MainWindow
         if (w == 2) Cancel();
         else if (w == 1)
         {
+            pressed = DateTime.Now;
             if (!busy) { if (page != SetupPage) Start(); else if (Practicing && IsActive) StartPractice(); else Restore(); }
             // Dictating matters more than a speed test, which can run again later.
             else if (testing) { interruptTest = true; work?.Cancel(); }
@@ -138,6 +139,10 @@ partial class MainWindow
         if (recording != null) Stop();
         work?.Cancel();
     }
+    // Someone who holds the keys while one press is enough would start and stop in turn without knowing why.
+    DateTime pressed;
+    bool gripped;
+    static bool HoldsForNothing(int mode, TimeSpan since, bool down) => mode == 1 && down && since.TotalMilliseconds >= 700;
     static bool StopsOnRelease(int mode, TimeSpan held) => mode == 0 || (mode == 2 && held.TotalMilliseconds >= 400);
     void Tick(object? sender, EventArgs args)
     {
@@ -145,6 +150,7 @@ partial class MainWindow
         {
             var elapsed = DateTime.Now - started;
             UpdateOverlay(elapsed);
+            if (!gripped && !stopping && HoldsForNothing(o.Mode, DateTime.Now - pressed, Desktop.Down(hotkey))) { gripped = true; ShowHint(T("Un appui suffit. Réappuie pour finir.", "One press is enough. Press again to end.")); if (Practicing) ShowPractice(); }
             if (Practicing && stage != null) stage.Aim = audio.Level;
             if (Practicing) ShowKeys();
             bool up = !released && !Desktop.Down(hotkey);
@@ -152,7 +158,13 @@ partial class MainWindow
             // In automatic mode a long press ends on release, a short one waits for the next press.
             if ((up && StopsOnRelease(o.Mode, elapsed)) || elapsed.TotalMinutes >= 60) Stop();
         }
-        else if (busy) { if (waveBox.IsVisible) CalmOverlay(); }
+        else if (busy)
+        {
+            if (waveBox.IsVisible) CalmOverlay();
+            // The text waits for the keys, see Desktop.Insert.
+            bool holds = HoldsForNothing(o.Mode, DateTime.Now - pressed, Desktop.Down(hotkey));
+            if (holds != gripped) { gripped = holds; Say(holds ? T("Relâche les touches", "Release the keys") : status.Text); }
+        }
         else
         {
             if (!overlay.IsVisible) timer.Interval = TimeSpan.FromSeconds(2);
@@ -166,7 +178,7 @@ partial class MainWindow
         Begin(T("Écoute…", "Listening…"));
 
         if (!Desktop.Escape(handle)) status.Text = T("Échap indisponible, utilise Annuler.", "Esc unavailable, use Cancel.");
-        audio.Reset(o.Live, o.Live && Active.Streams); interrupted = stopping = released = false; started = DateTime.Now;
+        audio.Reset(o.Live, o.Live && Active.Streams); interrupted = stopping = released = gripped = false; started = DateTime.Now;
         try
         {
             recording = new WaveInEvent { DeviceNumber = MicIndex(), WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
@@ -189,6 +201,7 @@ partial class MainWindow
     {
         if (stopping) return;
         stopping = true;
+        if (gripped) { gripped = false; ShowHint(null); }
         live?.Release(); engine.Yield(false);
         try { recording?.StopRecording(); } catch (Exception e) { _ = Complete(e); }
     }

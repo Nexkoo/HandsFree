@@ -186,7 +186,8 @@ partial class MainWindow : Window
         if (ShortcutOf(System.Windows.Input.Key.Space, both) != "Ctrl+Alt+Space" || ShortcutOf(System.Windows.Input.Key.A, 0) != null || ShortcutOf(System.Windows.Input.Key.LeftCtrl, both) != null || ShortcutOf(System.Windows.Input.Key.Tab, 0) != null || ShortcutOf(System.Windows.Input.Key.Space, System.Windows.Input.ModifierKeys.Shift) != null || ShortcutOf(System.Windows.Input.Key.F9, 0) != "F9")
             throw new Exception("Shortcut capture");
         static TimeSpan Ms(int ms) => TimeSpan.FromMilliseconds(ms);
-        if (!StopsOnRelease(0, Ms(50)) || StopsOnRelease(1, Ms(5000)) || StopsOnRelease(2, Ms(200)) || !StopsOnRelease(2, Ms(900))) throw new Exception("Shortcut mode");
+        if (!StopsOnRelease(0, Ms(50)) || StopsOnRelease(1, Ms(5000)) || StopsOnRelease(2, Ms(200)) || !StopsOnRelease(2, Ms(900))
+            || HoldsForNothing(1, Ms(300), true) || !HoldsForNothing(1, Ms(900), true) || HoldsForNothing(1, Ms(900), false) || HoldsForNothing(0, Ms(900), true) || HoldsForNothing(2, Ms(900), true)) throw new Exception("Shortcut mode");
     }
     Model Active => o.Model;
     bool DarkTheme => o.FollowSystem ? Registry.GetValue(Personalize, "AppsUseLightTheme", 1) is 0 : o.Dark;

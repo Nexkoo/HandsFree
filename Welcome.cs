@@ -198,9 +198,10 @@ partial class MainWindow
         var keys = Keys(); caps = keys.Children.OfType<Border>().ToArray();
         foreach (var cap in caps) { cap.Padding = new(20, 11, 20, 12); cap.CornerRadius = new(11); cap.BorderThickness = new(0, 0, 0, 3); ((TextBlock)cap.Child).FontSize = 21; }
         bool hold = o.Mode == 0;
-        if (recording != null) scene.Say(T("On t’écoute.", "Listening."), hold ? T("Lis la phrase, puis relâche.", "Read the sentence, then release.") : T("Lis la phrase, puis appuie à nouveau.", "Read the sentence, then press again."), skip);
+        if (recording != null) scene.Say(T("On t’écoute.", "Listening."), hold ? T("Lis la phrase, puis relâche.", "Read the sentence, then release.")
+            : gripped ? T("Pas besoin de maintenir. Lis la phrase, puis appuie une fois pour finir.", "No need to hold. Read the sentence, then press once to end.") : T("Lis la phrase, puis appuie à nouveau.", "Read the sentence, then press again."), skip);
         else scene.Say(T("À toi.", "Your turn."), (said == null ? "" : T("On n’a rien entendu. ", "We heard nothing. "))
-            + (hold ? T("Maintiens ces touches, lis la phrase, relâche.", "Hold these keys, read the sentence, release.") : T("Appuie sur ces touches, lis la phrase, puis appuie à nouveau.", "Press these keys, read the sentence, then press again.")), skip);
+            + (hold ? T("Maintiens ces touches, lis la phrase, relâche.", "Hold these keys, read the sentence, release.") : T("Appuie une fois sur ces touches, lis la phrase, puis appuie à nouveau.", "Press these keys once, read the sentence, then press again.")), skip);
         ((Panel)skip.Parent).Children.Insert(0, keys); keys.HorizontalAlignment = HorizontalAlignment.Right;
         ShowKeys();
     }

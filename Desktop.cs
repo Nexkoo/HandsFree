@@ -115,7 +115,8 @@ static class Desktop
     }
     public static async Task Insert(Target target, string text, Insertion mode, int limit, CancellationToken cancel)
     {
-        for (int i = 0; i < 100 && new[] { 16, 17, 18, 91, 92 }.Any(Down); i++) await Task.Delay(20);
+        // Ten seconds: the keys may still be held by someone who believes they have to be.
+        for (int i = 0; i < 500 && !cancel.IsCancellationRequested && new[] { 16, 17, 18, 91, 92 }.Any(Down); i++) await Task.Delay(20);
         cancel.ThrowIfCancellationRequested();
         if (new[] { 16, 17, 18, 91, 92 }.Any(Down) || Current() != target) throw new InvalidOperationException("Focus");
         void Type(string part) => Send(target, part.SelectMany(c => new[] { new Input { type = 1, scan = c, flags = 4 }, new Input { type = 1, scan = c, flags = 6 } }).ToArray());
