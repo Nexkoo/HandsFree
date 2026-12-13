@@ -1,6 +1,6 @@
 # Reprendre HandsFree
 
-**Point de départ — 1.5.0 sur Windows 11 x64.** Le premier lancement est automatisé et les modèles se téléchargent en arrière-plan. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
+**Point de départ — 1.6.0 sur Windows 11 x64.** L’interface suit la direction « Un seul trait » validée par le propriétaire : noir et blanc, un trait de 2,5 pixels, rouge réservé à l’écoute. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
 
 ## Première session
 
@@ -13,7 +13,7 @@
 - Le choix validé est C# avec .NET 10 et WPF pour Windows 11 x64. Les premières pistes Rust et Tauri ont été abandonnées. Le référentiel est indépendant de Handy.
 - La 1.2.0 comprend les ajouts de la 1.1.1. Ne pas chercher de commit 1.1.1 distinct. Les modèles et exécutables sont exclus du dépôt. Un nouveau clone nécessite la préparation des ressources via [build.ps1](build.ps1).
 - La dictée ne dépend d’aucun serveur. Le dictionnaire fonctionne par règles littérales après reconnaissance. Les essais de comparaison utilisent le texte brut. L’historique est facultatif.
-- Le logo définitif doit encore être fourni. Conserver l’identité provisoire. Pour les écrans, utiliser `ui-ux-pro-max` avec la cible WPF. Sur la machine de développement, chercher son fichier dans `$HOME\.claude\skills\ui-ux-pro-max\SKILL.md` ou `$HOME\.agents\skills\ui-ux-pro-max\SKILL.md`. Python peut être disponible dans `$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe` même si la commande python est absente.
+- Le logo a été redessiné en vectoriel d’après l’aperçu du propriétaire. La source est [logo.svg](logo.svg), le dessin de l’application est dans [Logo.cs](Logo.cs). `logo.ico` et `setup.bmp` en dérivent. Pour les écrans, utiliser `ui-ux-pro-max` avec la cible WPF. Sur la machine de développement, chercher son fichier dans `$HOME\.claude\skills\ui-ux-pro-max\SKILL.md` ou `$HOME\.agents\skills\ui-ux-pro-max\SKILL.md`. Python peut être disponible dans `$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe` même si la commande python est absente.
 - Les paquets sont locaux et non signés. Les sources, les tags, les installateurs et les publications GitHub Releases sont des livrables distincts. Aucune automatisation distante n’est requise pour compiler.
 
 ## Base de mesure
@@ -96,4 +96,4 @@ Les flux binaires du worker n’acceptent qu’un échange à la fois. Ne pas la
 
 ## Prompt de reprise
 
-> Reprends HandsFree 1.5.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.
+> Reprends HandsFree 1.6.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.

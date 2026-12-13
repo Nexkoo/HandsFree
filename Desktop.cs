@@ -17,6 +17,24 @@ static class Desktop
     [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern nint GetStyle(nint window, int index);
     [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] static extern nint SetStyle(nint window, int index, nint value);
     [DllImport("user32")] static extern bool SetWindowDisplayAffinity(nint window, uint affinity);
+    [StructLayout(LayoutKind.Sequential)] struct AppBar { public int Size; public nint Window; public int Message, Edge, Left, Top, Right, Bottom; public nint Param; }
+    [DllImport("user32")] static extern bool GetWindowRect(nint window, out System.Drawing.Rectangle edges);
+    public static System.Windows.Thickness Overflow(nint window, double scale)
+    {
+        // The last two fields hold the right and bottom edges here, not a size.
+        GetWindowRect(window, out var w); var screen = System.Windows.Forms.Screen.FromHandle(window).WorkingArea;
+        double Out(int pixels) => Math.Max(0, pixels) / scale;
+        return new(Out(screen.Left - w.X), Out(screen.Top - w.Y), Out(w.Width - screen.Right), Out(w.Height - screen.Bottom));
+    }
+    [DllImport("shell32")] static extern nint SHAppBarMessage(int message, ref AppBar data);
+    public static bool HiddenTaskbar { get { var data = new AppBar { Size = Marshal.SizeOf<AppBar>() }; return (SHAppBarMessage(4, ref data) & 1) != 0; } }
+    [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+    // Rounded corners and a border that follows the theme, as for any Windows 11 window.
+    public static void Frame(nint window, bool dark)
+    {
+        int on = dark ? 1 : 0, round = 2;
+        DwmSetWindowAttribute(window, 20, ref on, sizeof(int)); DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
+    }
     public static void NeverActivate(nint window) => SetStyle(window, -20, GetStyle(window, -20) | 0x08000000);
     public static bool HideFromCapture(nint window, bool hide) => SetWindowDisplayAffinity(window, hide ? 0x11u : 0);
     [StructLayout(LayoutKind.Explicit, Size = 40)]

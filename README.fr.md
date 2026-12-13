@@ -1,4 +1,4 @@
-# HandsFree 1.5.0
+# HandsFree 1.6.0
 
 Dictée locale dans une centaine de langues pour Windows 11 x64, avec une interface en français et en anglais. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et transcribe.cpp.
 
@@ -6,11 +6,11 @@ Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[arc
 
 ## Première utilisation
 
-1. Lancer `dist\HandsFree-1.5.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
+1. Lancer `dist\HandsFree-1.6.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
 2. Ouvrir HandsFree depuis le menu Démarrer. Au premier lancement, vérifier la langue et le micro, puis choisir **Installer et commencer**. Le modèle conseillé pour le PC se télécharge en arrière-plan et prend ensuite le relais. Un modèle plus léger et un départ **Sans téléchargement** sont aussi proposés. **Tester le micro** affiche le niveau sonore pendant trois secondes, sans rien enregistrer. Une mise à niveau conserve les préférences et peut relancer le test de vitesse sur un extrait fourni, sans activer le micro.
 3. Placer le curseur dans le Bloc-notes. Maintenir **Ctrl + Alt + Espace**, parler, puis relâcher les touches. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
 4. Ouvrir Réglages pour changer de micro, régler le thème ou choisir le mode bascule. **Langue dictée** propose les langues connues du modèle actif, ou une détection automatique. En mode bascule, un appui lance la dictée et le suivant l’arrête. Le mode Auto combine les deux : un appui de plus de 0,4 seconde s’arrête au relâchement, un appui court attend l’appui suivant. Pour changer le raccourci, cliquer dans le champ, appuyer sur les touches puis valider. Il faut Ctrl, Alt ou Windows, sauf pour F1 à F24.
-5. Fermer la fenêtre réduit HandsFree dans la zone de notification. Utiliser **Quitter** avant une mise à jour ou une désinstallation.
+5. Fermer la fenêtre réduit HandsFree dans la zone de notification. Utiliser **Quitter**, en bas des Réglages ou dans le menu de l’icône, avant une mise à jour ou une désinstallation.
 
 ## Réglages ajoutés en 1.3.1
 
@@ -24,7 +24,7 @@ Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[arc
 
 Dans **Réglages → Transcription**, cocher **Transcrire pendant que je parle**. L’option est désactivée par défaut. La dictée est alors découpée aux pauses et traitée au fur et à mesure. Après le relâchement, il ne reste que la fin à transcrire. Le gain concerne les dictées de plus de 8 secondes environ. Une dictée plus courte demande toujours une transcription complète.
 
-**Afficher le texte dans la capsule** montre le texte pendant la dictée. Le blanc est déjà transcrit, le vert peut encore changer. Les corrections du dictionnaire s’appliquent seulement au texte final. Quand cet affichage est actif, Windows masque la capsule dans les captures et les partages d’écran. Sur un moteur lent, la partie provisoire n’est pas calculée et le texte apparaît par blocs.
+**Afficher le texte dans la capsule** montre le texte pendant la dictée. Le blanc est déjà transcrit, le gris peut encore changer. Les corrections du dictionnaire s’appliquent seulement au texte final. Quand cet affichage est actif, Windows masque la capsule dans les captures et les partages d’écran. Sur un moteur lent, la partie provisoire n’est pas calculée et le texte apparaît par blocs.
 
 Le champ reçoit le texte une seule fois, à la fin. Si le moteur échoue pendant la dictée, l’audio restant est traité après l’arrêt, comme sans l’option. Avec la langue automatique de Whisper, la langue reconnue dans le premier passage est conservée jusqu’à la fin de la dictée. Cette option sollicite davantage le processeur ou la carte graphique, surtout avec l’affichage du texte.
 
@@ -32,21 +32,21 @@ Les modèles marqués **texte en continu** écrivent sans découpage, environ to
 
 ## Dictionnaire et corrections
 
-Dans **Dictionnaire**, saisir seulement le mot ou le nom attendu, par exemple `MC Mindlab`, puis **Ajouter**. HandsFree compare la prononciation du texte reconnu avec ce mot, y compris les sigles épelés en français ou en anglais. « MC Main Lab » ou « aime si mind lab » deviennent ainsi « MC Mindlab ». Whisper, Parakeet, Qwen3-ASR, Granite et Fun-ASR reçoivent aussi ces mots avant l’écoute, ce qui améliore la reconnaissance. Les mots de trois sons ou moins doivent être reconnus à l’identique. Un mot du dictionnaire peut remplacer un mot courant presque homophone : vérifier les noms courts dans **Aperçu local**.
+Dans **Dictionnaire**, saisir seulement le mot ou le nom attendu, par exemple `MC Mindlab`, puis **Ajouter**. HandsFree compare la prononciation du texte reconnu avec ce mot, y compris les sigles épelés en français ou en anglais. « MC Main Lab » ou « aime si mind lab » deviennent ainsi « MC Mindlab ». Whisper, Parakeet, Qwen3-ASR, Granite et Fun-ASR reçoivent aussi ces mots avant l’écoute, ce qui améliore la reconnaissance. Les mots de trois sons ou moins doivent être reconnus à l’identique. Un mot du dictionnaire peut remplacer un mot courant presque homophone : vérifier les noms courts dans **Essai**.
 
-Si une même erreur revient toujours, remplir aussi **Entendu comme**, par exemple `next co` pour `Nexko`. Ce remplacement exact est prioritaire. La liste permet de modifier et de retirer chaque entrée. Tester la phrase dans **Aperçu local**. Les corrections s’appliquent après reconnaissance, avant l’insertion et l’historique. Elles fonctionnent avec tous les modèles. La casse du texte reconnu est ignorée. La correspondance la plus longue est prioritaire et une règle personnelle remplace la règle technique identique. Le texte de remplacement est littéral.
+Si une même erreur revient toujours, remplir aussi **Entendu comme**, par exemple `next co` pour `Nexko`. Ce remplacement exact est prioritaire. La liste permet de modifier et de retirer chaque entrée. Tester la phrase dans **Essai**. Les corrections s’appliquent après reconnaissance, avant l’insertion et l’historique. Elles fonctionnent avec tous les modèles. La casse du texte reconnu est ignorée. La correspondance la plus longue est prioritaire et une règle personnelle remplace la règle technique identique. Le texte de remplacement est littéral.
 
 Trois options indépendantes sont désactivées par défaut. Le vocabulaire technique rétablit par exemple GitHub, TypeScript ou C#. Le nettoyage retire les hésitations isolées comme « euh » et « um ». « Um » est conservé en allemand et en portugais, où c’est un mot courant. La typographie française ajuste l’espace des guillemets et des signes doubles. Ces règles s’appliquent à toutes les langues quand elles sont activées. Désactiver le nettoyage pour la transcription mot à mot ou les commandes contenant de la ponctuation. Les règles sont stockées en clair avec les préférences locales dans `config.json`.
 
 ## Comparer les modèles
 
-**Comparer** teste chaque modèle installé sur CPU et sur la carte graphique Vulkan sélectionnée. Le test utilise le texte brut, sans correction. Les modèles qui ne connaissent pas l’anglais demandent un WAV personnel. Il ne modifie ni le modèle actif ni le dictionnaire. Utiliser l’extrait anglais fourni ou choisir un WAV PCM mono 16 bits à 16 kHz, de 1 à 30 secondes. Pour mesurer la précision, saisir la transcription attendue.
+Le lien **Comparer les modèles installés**, dans **Modèles**, teste chaque modèle installé sur CPU et sur la carte graphique Vulkan sélectionnée. Le test utilise le texte brut, sans correction. Les modèles qui ne connaissent pas l’anglais demandent un WAV personnel. Il ne modifie ni le modèle actif ni le dictionnaire. Utiliser l’extrait anglais fourni ou choisir un WAV PCM mono 16 bits à 16 kHz, de 1 à 30 secondes. Pour mesurer la précision, saisir la transcription attendue.
 
-Chaque ligne indique la médiane de trois passages après préchauffage, hors chargement du modèle. Développer une ligne pour voir la transcription. La mémoire affichée est celle du processus de calcul. Le taux d’erreur par mot est le nombre de substitutions, suppressions et insertions divisé par le nombre de mots de référence. La casse et la ponctuation sont ignorées. Le taux peut dépasser 100 %. Sans référence, un tiret est affiché. Comparer plusieurs extraits représentatifs avant de choisir un modèle. Les résultats restent en mémoire jusqu’au changement d’écran.
+Chaque ligne indique la médiane de trois passages après préchauffage, hors chargement du modèle. **Voir le texte** affiche la transcription. La mémoire affichée est celle du processus de calcul. Le taux d’erreur par mot est le nombre de substitutions, suppressions et insertions divisé par le nombre de mots de référence. La casse et la ponctuation sont ignorées. Le taux peut dépasser 100 %. Sans référence, un tiret est affiché. Comparer plusieurs extraits représentatifs avant de choisir un modèle. Les résultats restent en mémoire jusqu’au changement d’écran.
 
 ## Choisir un modèle
 
-**Modèles** présente 75 modèles issus du catalogue de [Handy](https://github.com/cjpais/Handy), dont 31 mis en avant, plus Whisper Tiny fourni avec HandsFree. Rechercher un nom ou une langue, ou filtrer par langue : les modèles sont alors classés par taux d’erreur. Chaque carte indique la taille, les langues, le taux d’erreur publié, la vitesse estimée et la licence. Les taux et les vitesses viennent des mesures du projet Handy, pas de ce PC.
+**Modèles** présente 75 modèles issus du catalogue de [Handy](https://github.com/cjpais/Handy), dont 31 mis en avant, plus Whisper Tiny fourni avec HandsFree. Rechercher un nom ou une langue, ou filtrer par langue : les modèles sont alors classés par taux d’erreur. Chaque ligne indique la taille et le taux d’erreur publié. La flèche affiche les langues, la vitesse estimée et la licence. Les taux et les vitesses viennent des mesures du projet Handy, pas de ce PC.
 
 | Besoin | Modèle conseillé | Taille |
 | --- | --- | ---: |
@@ -58,19 +58,19 @@ Chaque ligne indique la médiane de trois passages après préchauffage, hors ch
 | Russe | GigaAM v3 E2E-RNN-T | 261 Mio |
 | Langues moins courantes | Whisper Large v3 ou Turbo | 1,6 ou 0,8 Gio |
 
-**Télécharger** récupère un fichier depuis Hugging Face, vérifie son empreinte SHA-256 puis active le modèle, sauf si un autre a été choisi entre-temps. La dictée reste disponible. Le bas de la fenêtre indique la vitesse et le temps restant. **Pause** conserve la partie reçue. Une coupure de connexion est suivie de nouveaux essais automatiques. Après un redémarrage, **Reprendre** continue le téléchargement. **Importer** accepte le même fichier GGUF, déjà présent sur le PC. Les modèles Voxtral demandent une carte graphique puissante et environ 5 Gio de mémoire graphique.
+**Installer** récupère un fichier depuis Hugging Face, vérifie son empreinte SHA-256 puis active le modèle, sauf si un autre a été choisi entre-temps. La dictée reste disponible. Le bas de la fenêtre indique la vitesse et le temps restant. **Pause** conserve la partie reçue. Une coupure de connexion est suivie de nouveaux essais automatiques. Après un redémarrage, **Reprendre** continue le téléchargement. **Importer** accepte le même fichier GGUF, déjà présent sur le PC. Les modèles Voxtral demandent une carte graphique puissante et environ 5 Gio de mémoire graphique.
 
 **Langue.** Un modèle qui ne détecte pas la langue, comme Canary, est précédé d’une écoute rapide par Whisper Tiny en mode automatique. Choisir la langue évite cette étape et les erreurs de détection. Si le modèle actif ne connaît pas la langue choisie, HandsFree le signale et passe en automatique.
 
 **Modèles des versions précédentes.** Les fichiers Whisper et Parakeet Ultra déjà installés restent utilisables avec leur moteur d’origine, mention « ancien moteur ». Leur équivalent dans le catalogue est en général plus rapide, et Parakeet Ultra y utilise la carte graphique. Après son installation, l’ancien fichier peut être supprimé depuis la même page.
 
-**Licences.** Les modèles dont la licence interdit l’usage commercial sont exclus. La licence Moonshine Community limite l’usage commercial des petits modèles Moonshine non anglais, et MedASR suit les conditions Health AI de Google. Consulter le lien de chaque carte. Voxtral Small 24B est exclu, car il dépasse 25 Gio.
+**Licences.** Les modèles dont la licence interdit l’usage commercial sont exclus. La licence Moonshine Community limite l’usage commercial des petits modèles Moonshine non anglais, et MedASR suit les conditions Health AI de Google. Consulter le lien de chaque modèle. Voxtral Small 24B est exclu, car il dépasse 25 Gio.
 
 Le test de l’accueil compare le CPU à chaque carte Vulkan sur le modèle actif, puis le mode Auto garde le plus rapide. Les chiffres indiquent la RAM et, si les compteurs Windows sont disponibles, la mémoire graphique dédiée. La recommandation dépend de la langue, de la RAM, de la carte graphique et des mesures publiées. Le tout premier chargement sur une carte graphique peut prendre une dizaine de secondes, le temps que le pilote se prépare. En cas d’échec GPU, l’application continue sur CPU jusqu’au prochain démarrage, test ou changement du réglage Calcul.
 
 ## Confidentialité
 
-L’audio reste en mémoire. La transcription fonctionne hors ligne. Seul un téléchargement de modèle demandé par l’utilisateur nécessite Internet. L’historique est désactivé par défaut. Activé, il conserve les 100 dernières dictées en clair dans `%LOCALAPPDATA%\HandsFree\history.json`. Le désactiver ne supprime pas les anciennes entrées. Le bouton **Effacer l’historique** les retire. Les préférences et les modèles téléchargés se trouvent dans le même dossier.
+L’audio reste en mémoire. La transcription fonctionne hors ligne. Seul un téléchargement de modèle demandé par l’utilisateur nécessite Internet. L’historique est désactivé par défaut. Activé, il conserve les 100 dernières dictées en clair dans `%LOCALAPPDATA%\HandsFree\history.json`. Le désactiver ne supprime pas les anciennes entrées. Le bouton **Tout effacer** les retire. Les préférences et les modèles téléchargés se trouvent dans le même dossier.
 
 La dictée s’arrête au bout d’une heure. Sans l’option temps réel, le moteur traite des segments d’au plus 150 secondes, coupés à une pause après deux minutes. Avec elle, les segments durent de 8 à 28 secondes. Sans pause, la coupe se fait au moment le plus calme et peut affecter un mot. L’audio non compressé occupe environ 110 Mio par heure avant le traitement. Un changement de fenêtre bloque l’insertion et rend le texte récupérable dans HandsFree. Les champs ayant des identifiants Windows distincts sont également vérifiés. Plusieurs champs web peuvent partager le même identifiant. Le texte récupéré reste en mémoire jusqu’à son effacement manuel ou la fermeture du logiciel. Les applications lancées en administrateur peuvent refuser la saisie. **Réglages → Écriture du texte** propose trois modes. **Progressive** vise 0,4 seconde au maximum : un texte court est tapé, un texte de plus de 120 caractères est tapé au début puis collé. **Collage direct** colle tout. **Frappe seule** n’utilise jamais le presse-papiers et sa durée dépend de la longueur et de l’application. Le collage par Ctrl+V utilise temporairement le presse-papiers Windows. Choisir **Frappe seule** pour les applications qui n’acceptent pas Ctrl+V, comme certains terminaux. Des gestionnaires tiers peuvent lire son contenu et la restauration des formats complexes peut échouer. La confidentialité du texte inséré dépend ensuite de l’application destinataire.
 
@@ -82,7 +82,7 @@ Dans **Réglages**, choisir le thème Windows, clair ou sombre. La capsule affic
 
 Le mode mémoire automatique précharge le modèle et libère le moteur après cinq minutes sans utilisation. Le mode économie ne précharge rien. Si un micro sélectionné disparaît, vérifier la liste dans Réglages. Deux périphériques portant le même nom peuvent être confondus.
 
-Pour passer à la 1.5.0, quitter HandsFree depuis la zone de notification puis lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Tester CPU et GPU**.
+Pour passer à la 1.6.0, quitter HandsFree depuis la zone de notification puis lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Mesurer** sur l’accueil.
 
 ## Développement
 

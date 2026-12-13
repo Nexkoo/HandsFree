@@ -45,10 +45,11 @@ partial class MainWindow
     void ComparisonPage()
     {
         var available = Compared().Length;
-        pages.Children.Add(LabelOf(T("Même extrait pour chaque modèle installé. Trois passages après préchauffage, sans correction du texte.",
-            "One clip for every installed model. Three timed runs after warm-up, without text corrections."), 14, Muted));
-        var input = Card();
-        input.Children.Add(LabelOf(comparisonFile == null ? T("Extrait anglais fourni   ·   11 s", "Bundled English clip   ·   11 s") : Path.GetFileName(comparisonFile), 19));
+        var back = LinkOf(T("Retour aux modèles", "Back to the models"), () => Navigate(1)); back.Margin = new(-4, 4, 0, 0); Put(back);
+        Heading(T("Comparer", "Compare"));
+        Put(Hint(T("Même extrait pour chaque modèle installé. Trois passages après préchauffage, sans correction du texte.",
+            "One clip for every installed model. Three timed runs after warm-up, without text corrections.")));
+        var input = new StackPanel();
         var controls = new WrapPanel();
         controls.Children.Add(ButtonOf(T("Choisir un WAV", "Choose WAV"), () =>
         {
@@ -62,9 +63,12 @@ partial class MainWindow
         {
             comparisonFile = null; reference = Measurement.Reference; scores.Clear(); failures.Clear(); Draw();
         }, true));
-        input.Children.Add(controls);
+        foreach (Button button in controls.Children) button.Margin = new(8, 0, 0, 0);
+        into = input;
+        Option(comparisonFile == null ? T("Extrait anglais fourni, 11 secondes", "Bundled English clip, 11 seconds") : Path.GetFileName(comparisonFile), null, controls);
+        into = pages; Put(Ruled(input, new(0, 12, 0, 12)));
         var caption = T("Transcription de référence pour le taux d’erreur (facultatif)", "Reference transcript for word error rate (optional)");
-        input.Children.Add(LabelOf(caption, 14, Muted));
+        input.Children.Add(LabelOf(caption, 15, Dim));
         var box = Input(caption, reference, 2500, true);
         input.Children.Add(box);
         var results = new StackPanel();
@@ -74,42 +78,39 @@ partial class MainWindow
             for (int i = 0; i < scores.Count; i++) scores[i] = scores[i] with { Error = Measurement.WordError(reference, scores[i].Transcript) };
             RenderScores(results);
         };
-        Row(ButtonOf(T("Comparer", "Compare") + $"   ·   {available} " + (available == 1 ? T("modèle", "model") : T("modèles", "models")), async () => await Compare()),
+        Row(ButtonOf(T("Comparer ", "Compare ") + $"{available} " + (available == 1 ? T("modèle", "model") : T("modèles", "models")), async () => await Compare()),
             ButtonOf(sortErrors ? T("Trier par temps", "Sort by time") : T("Trier par erreur", "Sort by errors"), () => { sortErrors = !sortErrors; Draw(); }, true));
-        pages.Children.Add(results); RenderScores(results);
-        if (scores.Count == 0) pages.Children.Add(LabelOf(T("Le test utilise le CPU et la carte graphique Vulkan quand le modèle le permet. Le fichier et le texte restent en mémoire.",
-            "Tests the CPU, and the Vulkan graphics card when the model allows it. Audio and text stay in memory."), 14, Muted));
+        Put(results); RenderScores(results);
+        if (scores.Count == 0) Put(Hint(T("Le test utilise le CPU et la carte graphique Vulkan quand le modèle le permet. Le fichier et le texte restent en mémoire.",
+            "Tests the CPU, and the Vulkan graphics card when the model allows it. Audio and text stay in memory.")));
     }
     void RenderScores(StackPanel panel)
     {
         panel.Children.Clear();
         if (scores.Count > 0)
         {
-            panel.Children.Add(LabelOf(T("Temps médian   ·   plus court = plus rapide", "Median time   ·   shorter is faster"), 19));
-            panel.Children.Add(LabelOf(T("Le taux d’erreur compare les mots de cet extrait en ignorant la casse et la ponctuation. Un score faible est préférable.",
-                "Word error rate ignores case and punctuation on this clip. Lower is better."), 14, Muted));
+            panel.Children.Add(LabelOf(T("Temps médian, le plus court est le plus rapide", "Median time, shorter is faster"), 21));
+            panel.Children.Add(Hint(T("Le taux d’erreur compare les mots de cet extrait en ignorant la casse et la ponctuation. Un score faible est préférable.",
+                "Word error rate ignores case and punctuation on this clip. Lower is better.")));
             var max = Math.Max(1, scores.Max(m => m.Ms));
             foreach (var m in scores.OrderBy(m => sortErrors ? m.Error ?? double.MaxValue : m.Ms).ThenBy(m => m.Ms))
             {
                 var line = new DockPanel();
-                string value = $"{m.Ms:N0} ms   ·   " + (m.Error.HasValue ? $"{m.Error:P1} " + T("d’erreur", "WER") : "—");
-                var label = LabelOf(value, 14, Highlight); DockPanel.SetDock(label, Dock.Right); line.Children.Add(label);
-                line.Children.Add(LabelOf(m.Name + "   /   " + m.Backend, 15));
+                string value = $"{m.Ms:N0} ms, " + (m.Error.HasValue ? $"{m.Error:P1} " + T("d’erreur", "WER") : T("erreur non mesurée", "error not measured"));
+                var label = LabelOf(value, 16); DockPanel.SetDock(label, Dock.Right); line.Children.Add(label);
+                line.Children.Add(LabelOf(m.Name + ", " + m.Backend));
                 panel.Children.Add(line);
-                var bar = new ProgressBar { Maximum = max, Value = m.Ms, Height = 7, Foreground = Highlight, Background = dark ? Ink : ColorOf("#D7E5E3"), BorderThickness = new(0) };
+                var bar = new ProgressBar { Maximum = max, Value = m.Ms, Margin = new(0, 2, 0, 2) };
                 AutomationProperties.SetName(bar, m.Name + " " + m.Backend + " " + value); panel.Children.Add(bar);
-                string memory = $"{m.Ram >> 20} MiB RAM" + (m.Vram is long v ? $"   ·   {v >> 20} MiB VRAM" : "");
-                panel.Children.Add(new Expander
-                {
-                    Foreground = Muted,
-                    Header = memory + "   ·   " + T("Voir le texte", "Show transcript"),
-                    Content = LabelOf(m.Transcript, 14),
-                    Margin = new(0, 5, 0, 9),
-                    FontSize = 13
-                });
+                string memory = $"{m.Ram >> 20} MiB RAM" + (m.Vram is long v ? $", {v >> 20} MiB VRAM" : "");
+                var text = LabelOf(m.Transcript, 16); text.Visibility = Visibility.Collapsed;
+                var under = new WrapPanel { Margin = new(0, 0, 0, 12), Children = { LabelOf(Units(memory) + "   ", 15, Dim) } };
+                var show = LinkOf(T("Voir le texte", "Show transcript"), () => text.Visibility = text.IsVisible ? Visibility.Collapsed : Visibility.Visible);
+                AutomationProperties.SetName(show, T("Voir le texte de ", "Show transcript of ") + m.Name + " " + m.Backend);
+                under.Children.Add(show); panel.Children.Add(under); panel.Children.Add(text);
             }
         }
-        foreach (string error in failures) panel.Children.Add(LabelOf(error, 14));
+        foreach (string error in failures) panel.Children.Add(LabelOf(error, 16, Alert));
     }
 
     async Task Compare()

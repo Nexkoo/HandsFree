@@ -9,6 +9,9 @@ SetCompressor zlib
 !include LogicLib.nsh
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Nexko.HandsFree"
 !define MUI_ABORTWARNING
+!define MUI_ICON "logo.ico"
+!define MUI_UNICON "logo.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "setup.bmp"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES

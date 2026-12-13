@@ -2,6 +2,16 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.6.0
+
+- Nouvelle identité en noir et blanc autour du logo : fenêtre, icônes, zone de notification et installateur. Titres en Literata et textes en Source Sans 3, fournis avec l’application.
+- Menu réduit à cinq pages. La comparaison s’ouvre depuis Modèles. **Quitter** se trouve dans Réglages et dans le menu de l’icône près de l’horloge.
+- Accueil en une page : raccourci, modèle, langue, micro et vitesse, chacun avec son action.
+- Page Modèles en liste. Le modèle conseillé vient en premier, les langues et les vitesses se déplient à la demande.
+- Réglages, dictionnaire et historique présentés par groupes. Toutes les options de la 1.5.0 sont conservées.
+- Capsule redessinée : ligne rouge pendant l’écoute, ligne blanche calme pendant la transcription. Le texte provisoire passe du vert au gris.
+- Barre de titre intégrée à la fenêtre, avec les dispositions d’ancrage de Windows 11.
+
 ## 1.5.0
 
 - Premier lancement simplifié : langue du système, carte graphique et modèle conseillé sont détectés. Un bouton installe le modèle et lance l’application.

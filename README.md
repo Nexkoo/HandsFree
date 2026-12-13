@@ -1,4 +1,4 @@
-# HandsFree 1.5.0
+# HandsFree 1.6.0
 
 [Documentation française](README.fr.md) · Windows 11 x64 · MIT · Nexko
 
@@ -8,11 +8,11 @@ Developer documentation in French includes the [handoff](HANDOFF.md), [architect
 
 ## Install and dictate
 
-1. Run `dist/HandsFree-1.5.0-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
+1. Run `dist/HandsFree-1.6.0-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
 2. Open HandsFree from Start. On first launch, check the language and microphone, then select **Install and start**. The model suggested for the PC downloads in the background and then takes over. A lighter model and a start with **No download** are also offered. **Test the microphone** shows the level for three seconds and records nothing. Upgrades keep your preferences and may repeat the speed test on a bundled sample, without listening to the microphone.
 3. Focus an editable field in a regular desktop app. Hold **Ctrl + Alt + Space**, speak, then release all keys. Keep the same field focused. **Esc** cancels while recording or processing.
-4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle mode uses the shortcut once to start and once to stop. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set shortcut**. Ctrl, Alt or Windows is required, except for F1 to F24.
-5. Closing the window keeps the app in the system tray. Quit there before upgrading or uninstalling from Windows Settings → Apps → Installed apps.
+4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle mode uses the shortcut once to start and once to stop. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set**. Ctrl, Alt or Windows is required, except for F1 to F24.
+5. Closing the window keeps the app in the system tray. Quit from the icon menu or at the end of Settings before upgrading or uninstalling from Windows Settings → Apps → Installed apps.
 
 ## Settings added in 1.3.1
 
@@ -26,7 +26,7 @@ Developer documentation in French includes the [handoff](HANDOFF.md), [architect
 
 Enable **Settings → Transcription → Transcribe while I speak**. It is off by default. Dictation is split at pauses and processed as you speak, so only the end remains after release. Dictations shorter than about 8 seconds still need one full pass.
 
-**Show the text in the overlay** displays the text while you speak. White text is already transcribed, green text may still change. Dictionary corrections apply to the final text only. While this is on, Windows hides the overlay from screenshots and screen sharing. Slow engines skip the green draft and show text block by block.
+**Show the text in the overlay** displays the text while you speak. White text is already transcribed, gray text may still change. Dictionary corrections apply to the final text only. While this is on, Windows hides the overlay from screenshots and screen sharing. Slow engines skip the gray draft and show text block by block.
 
 The field receives the text once, at the end. If the engine fails during the recording, the remaining audio is processed after release. With automatic language in Whisper, the language found in the first pass is kept for the whole dictation. The option uses more CPU or GPU power, especially with the text display.
 
@@ -34,9 +34,9 @@ Models marked **continuous text** write without splitting, about every 250 ms. T
 
 ## Version 1.2.0
 
-**Dictionary** only needs the expected word or name, such as `MC Mindlab`. HandsFree finds it by sound, including acronyms spelled in French or English, and gives the list to Whisper, Parakeet, Qwen3-ASR, Granite and Fun-ASR before they listen. Words of three sounds or fewer must be recognized exactly. A short name can replace a near homophone, so check it in the local preview. Fill in **Heard as** for an exact replacement, which takes priority. The longest matching phrase wins, ignoring case. Personal entries override matching technical vocabulary. Three independent opt-in switches restore technical terms, remove fillers and adjust French punctuation spacing. They apply across languages after recognition, before insertion and history. Rules are stored in plain text in the local config.json file.
+**Dictionary** only needs the expected word or name, such as `MC Mindlab`. HandsFree finds it by sound, including acronyms spelled in French or English, and gives the list to Whisper, Parakeet, Qwen3-ASR, Granite and Fun-ASR before they listen. Words of three sounds or fewer must be recognized exactly. A short name can replace a near homophone, so check it under **Try it**. Fill in **Heard as** for an exact replacement, which takes priority. The longest matching phrase wins, ignoring case. Personal entries override matching technical vocabulary. Three independent opt-in switches restore technical terms, remove fillers and adjust French punctuation spacing. They apply across languages after recognition, before insertion and history. Rules are stored in plain text in the local config.json file.
 
-**Compare** runs each installed model on CPU and on the selected Vulkan GPU, with raw transcripts. Models that do not know English need your own WAV file. Use the included English sample or import 1–30 seconds of mono PCM WAV at 16 kHz, 16 bits. Optionally enter the expected transcript. Timings are the median of three warm runs, excluding model load. Word error rate divides substitutions, insertions and deletions by reference word count, ignoring case and punctuation. It may exceed 100%. A dash means no reference. Results are discarded when navigating away. Set `$env:HF_COMPARE_TEST='1'` before building to exercise the comparator on installed models.
+**Compare the installed models**, in **Models**, runs each installed model on CPU and on the selected Vulkan GPU, with raw transcripts. Models that do not know English need your own WAV file. Use the included English sample or import 1–30 seconds of mono PCM WAV at 16 kHz, 16 bits. Optionally enter the expected transcript. Timings are the median of three warm runs, excluding model load. Word error rate divides substitutions, insertions and deletions by reference word count, ignoring case and punctuation. It may exceed 100%. A dash means no reference. Results are discarded when navigating away. Set `$env:HF_COMPARE_TEST='1'` before building to exercise the comparator on installed models.
 
 ## Model selection
 
@@ -52,19 +52,19 @@ Models marked **continuous text** write without splitting, about every 250 ms. T
 | Russian | GigaAM v3 E2E-RNN-T | 261 MiB |
 | Less common languages | Whisper Large v3 or Turbo | 1.6 or 0.8 GiB |
 
-**Download** fetches one file from Hugging Face, checks its SHA-256 and activates the model, unless you chose another one meanwhile. Dictation stays available. The bottom of the window shows speed and remaining time. **Pause** keeps the received part. Lost connections retry by themselves, and **Resume** continues after a restart. **Import** accepts the same GGUF file. Voxtral models need a powerful graphics card with about 5 GiB of free memory.
+**Install** fetches one file from Hugging Face, checks its SHA-256 and activates the model, unless you chose another one meanwhile. Dictation stays available. The bottom of the window shows speed and remaining time. **Pause** keeps the received part. Lost connections retry by themselves, and **Resume** continues after a restart. **Import** accepts the same GGUF file. Voxtral models need a powerful graphics card with about 5 GiB of free memory.
 
 Models that cannot detect the language, such as Canary, use a quick pass of Whisper Tiny in automatic mode. Choosing the language avoids that step and its mistakes. If the active model does not know the chosen language, HandsFree says so and switches to automatic.
 
 Whisper and Parakeet Ultra files from earlier versions keep working with their original engine and are marked "old engine". Their catalog versions are usually faster, and Parakeet Ultra then uses the graphics card.
 
-Models whose license forbids commercial use are excluded. The Moonshine Community license limits commercial use of the non-English Moonshine models, and MedASR follows Google's Health AI terms. Check the link on each card. Voxtral Small 24B is excluded because it exceeds 25 GiB.
+Models whose license forbids commercial use are excluded. The Moonshine Community license limits commercial use of the non-English Moonshine models, and MedASR follows Google's Health AI terms. Check the link of each model. Voxtral Small 24B is excluded because it exceeds 25 GiB.
 
 The benchmark compares the CPU with every Vulkan adapter on the active model and reports memory. The first load on a graphics card can take about ten seconds while the driver prepares. The recommendation considers the language, RAM, graphics memory and published measurements.
 
 ## Data and limitations
 
-Audio stays in memory. The app does not send audio or text to a service. The optional history stores the latest 100 entries as plain text in `%LOCALAPPDATA%\HandsFree\history.json`. Turning history off stops new entries. Use Clear history to remove existing entries. This folder also holds config.json and downloaded models. Uninstall offers independent removal choices.
+Audio stays in memory. The app does not send audio or text to a service. The optional history stores the latest 100 entries as plain text in `%LOCALAPPDATA%\HandsFree\history.json`. Turning history off stops new entries. Use **Clear all** to remove existing entries. This folder also holds config.json and downloaded models. Uninstall offers independent removal choices.
 
 Dictation stops after one hour. Audio takes about 110 MiB per hour in RAM. Without the real-time option, segments split at a pause after two minutes, at 150 seconds at the latest. With it, segments last 8 to 28 seconds. Without a pause the cut happens at the quietest point and can affect a word. A different foreground window blocks insertion and leaves the text in HandsFree for manual recovery. Native fields with separate Windows handles are checked too. Browser fields can share a handle. Recovered text remains in memory until dismissed or the app exits. Apps running as administrator or using custom editors may refuse simulated typing. **Settings → Text entry** offers three modes. **Progressive** aims for 0.4 seconds at most: short text is typed, text over 120 characters is typed at first and then pasted. **Instant paste** pastes everything. **Typing only** never uses the clipboard, and its duration depends on length and on the app. Pasting temporarily uses the system clipboard. Choose Typing only for apps that do not accept Ctrl+V, such as some terminals. Other clipboard tools can observe it and complex clipboard formats may not restore. Avoid dictating secrets. Text sent to another application is subject to that application's data policies.
 
@@ -72,7 +72,7 @@ Dictation stops after one hour. Audio takes about 110 MiB per hour in RAM. Witho
 
 Quit the previous version from the tray and run the new installer directly. Settings include system, light and dark themes, optional start and stop sounds and three overlay positions. The overlay displays live audio levels, elapsed time and a cancel button. Windows animation preferences are respected. Microphone names are tracked across device changes. Identically named devices may be indistinguishable.
 
-Automatic memory mode preloads the current model and unloads it after five idle minutes. Select unload after use for lower idle memory. Use **Test CPU and GPU** to refresh the hardware comparison.
+Automatic memory mode preloads the current model and unloads it after five idle minutes. Select unload after use for lower idle memory. Use **Measure** on the home page to refresh the hardware comparison.
 
 ## Build and test
 
@@ -90,7 +90,7 @@ For interactive verification, run `.cache\release\HandsFree.exe --test-insertion
 ## Architecture
 
 - **MainWindow.cs** builds the bilingual WPF interface and tray controls.
-- **Presentation.cs** and **Buttons.xaml** define the dashboard, setup, styles and overlay.
+- **Presentation.cs** and **Buttons.xaml** define the home page, setup, styles and overlay. **Theme.cs** holds colors, fonts, the title bar and shared page elements. **Logo.cs** draws the logo.
 - **Capture.cs** meters and splits microphone audio in memory.
 - **Live.cs** transcribes segments one at a time during or after the recording. **LiveBench.cs** holds its checks and the real-time replay benchmark.
 - **Dictation.cs** handles global hotkey events, NAudio PCM capture at 16 kHz, cancellation, model selection and CPU fallback.

@@ -8,7 +8,8 @@
     <SelfContained>true</SelfContained>
     <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
     <Nullable>enable</Nullable>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
+    <ApplicationIcon>logo.ico</ApplicationIcon>
     <Company>Nexko</Company>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -22,6 +23,7 @@
     <PackageReference Include="NAudio" Version="2.2.1"/>
     <Content Include=".cache\tiny.bin;.cache\vad.bin;.cache\jfk.wav" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include=".cache\transcribe\*.dll" Link="transcribe\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Resource Include=".cache\fonts\*.ttf" LogicalName="fonts/%(Filename)%(Extension)" Link="fonts\%(Filename)%(Extension)"/>
     <EmbeddedResource Include="Catalog.json" LogicalName="Catalog.json"/>
   </ItemGroup>
 </Project>

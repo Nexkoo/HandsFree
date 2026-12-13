@@ -1,6 +1,6 @@
 # Feuille de route
 
-La 1.5.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.6.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
 ## 1.3.0 — Transcription progressive (implémentée et essayée au micro)
 
@@ -31,11 +31,11 @@ Catalogue au niveau de Handy, moteur transcribe.cpp sur CPU et Vulkan, une centa
 
 Configuration automatique, test du micro, téléchargements en arrière-plan, première dictée plus rapide et fermeture de l’application par l’installateur. Le démarrage a été mesuré entre 0,5 et 1 seconde et n’a pas demandé de travail.
 
-## 1.6.0 — Refonte visuelle (prochaine étape)
+## 1.6.0 — Refonte visuelle (implémentée)
 
-Nouvelle direction artistique, écrans réorganisés, page Modèles allégée et capsule retravaillée. Présenter des maquettes et attendre la validation du propriétaire avant de coder. Attendre aussi son logo.
+Direction « Un seul trait » d’après le logo du propriétaire, écrans réorganisés, page Modèles allégée et capsule retravaillée.
 
-## Ensuite — Traductions de l’interface
+## 1.7.0 — Traductions de l’interface (prochaine étape)
 
 Viser les 30 langues d’interface de Handy, arabe et hébreu de droite à gauche compris, après la refonte des écrans pour ne pas traduire deux fois. Prévoir une relecture par des locuteurs natifs.
 

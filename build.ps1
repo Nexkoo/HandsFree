@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-New-Item .cache,dist -ItemType Directory -Force | Out-Null
+New-Item .cache,.cache\fonts,dist -ItemType Directory -Force | Out-Null
 function Get-Asset($name,$url,$sha) {
     $path = ".cache\$name"
     if (!(Test-Path $path)) {
@@ -17,6 +17,10 @@ Get-Asset transcribe.tar.gz https://github.com/handy-computer/transcribe.cpp/rel
 New-Item .cache\transcribe -ItemType Directory -Force | Out-Null
 tar.exe -xmzf .cache\transcribe.tar.gz -C .cache\transcribe --strip-components=1
 if ($LASTEXITCODE) {throw 'transcribe.cpp'}
+$sans = 'https://raw.githubusercontent.com/adobe-fonts/source-sans/87b37a2daaed80fcb8e8ccb0085c4d72ddade12e/TTF'
+Get-Asset fonts\SourceSans3-Regular.ttf $sans/SourceSans3-Regular.ttf 4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f
+Get-Asset fonts\SourceSans3-Semibold.ttf $sans/SourceSans3-Semibold.ttf a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d
+Get-Asset fonts\Literata36pt-Medium.ttf https://raw.githubusercontent.com/googlefonts/literata/0c2761b727a1b3a7cffd313c37f0f5163dfc7a63/fonts/ttf/Literata36pt-Medium.ttf 288d42c9bafbeff6aa84d0cc564e62f85b52680d9ae51bef654bc2b7b4fad140
 Get-Asset nsis.zip https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip C7D27F780DDB6CFFB4730138CD1591E841F4B7EDB155856901CDF5F214394FA1
 if (!(Test-Path .cache\nsis-3.11\makensis.exe)) {Expand-Archive .cache\nsis.zip .cache}
 dotnet restore --packages .cache/packages --locked-mode
@@ -33,7 +37,7 @@ if (!$crt) {throw 'Missing Visual C++ x64 CRT'}
 Copy-Item "$($crt.FullName)\*.dll" $release
 # Windows looks next to a library for its dependencies, not next to the executable.
 Copy-Item "$($crt.FullName)\msvcp140.dll", "$($crt.FullName)\vcruntime140.dll", "$($crt.FullName)\vcruntime140_1.dll" "$release\transcribe"
-Copy-Item LICENSE,THIRD-PARTY.md,LICENSE-sherpa-onnx.txt,LICENSE-onnxruntime.txt $release
+Copy-Item LICENSE,THIRD-PARTY.md,LICENSE-sherpa-onnx.txt,LICENSE-onnxruntime.txt,LICENSE-literata.txt,LICENSE-source-sans.txt $release
 Copy-Item .cache\transcribe\licenses "$release\transcribe\licenses" -Recurse
 Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | ForEach-Object {
     'Delete "$INSTDIR\' + $_.FullName.Substring($release.Length+1) + '"'

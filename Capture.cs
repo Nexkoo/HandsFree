@@ -156,23 +156,30 @@ partial class MainWindow
         {
             if (i <= microphones.Length) { o.Microphone = i; o.MicName = i == 0 ? null : microphones[i - 1]; }
         });
-        var level = new ProgressBar { Width = 180, Height = 8, Foreground = Accent, BorderThickness = new(0), Margin = new(8, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        Button test = ButtonOf(T("Tester le micro", "Test the microphone"), () => { }, true);
+        test.Margin = new();
+        MicTest(Option(T("Vérifier que le micro capte ta voix", "Check that the microphone hears you"), null, test), test);
+    }
+    // Shows the level and the result under the given words.
+    void MicTest(Panel info, Button test)
+    {
+        var level = new ProgressBar { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, 4, 0, 6), Visibility = Visibility.Collapsed };
         System.Windows.Automation.AutomationProperties.SetName(level, T("Niveau du micro", "Microphone level"));
-        var heard = LabelOf("", 14, Muted);
-        var settings = ButtonOf(T("Ouvrir les réglages Windows du micro", "Open Windows microphone settings"), () => Open("ms-settings:privacy-microphone"), true);
+        var heard = Hint(""); heard.Visibility = Visibility.Collapsed;
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(heard, System.Windows.Automation.AutomationLiveSetting.Polite);
+        var settings = LinkOf(T("Ouvrir les réglages Windows du micro", "Open Windows microphone settings"), () => Open("ms-settings:privacy-microphone"));
         settings.Visibility = Visibility.Collapsed;
-        Button test = null!;
-        test = ButtonOf(T("Tester le micro", "Test the microphone"), async () =>
+        foreach (UIElement item in new UIElement[] { heard, level, settings }) info.Children.Add(item);
+        test.Click += async (_, _) =>
         {
-            test.IsEnabled = false; settings.Visibility = Visibility.Collapsed; level.Visibility = Visibility.Visible;
+            test.IsEnabled = false; settings.Visibility = Visibility.Collapsed; level.Visibility = heard.Visibility = Visibility.Visible;
             heard.Text = T("Parle maintenant…", "Speak now…");
             double loudest = await Listen(value => level.Value = value);
             heard.Text = loudest < 0.001 ? T("Aucun son. Vérifie le micro choisi et l’autorisation de Windows.", "No sound. Check the selected microphone and the Windows permission.")
-                : loudest < 0.03 ? T("Son très faible. Rapproche-toi ou choisis un autre micro.", "Very quiet. Move closer or choose another microphone.") : T("✓  Le micro fonctionne.", "✓  The microphone works.");
+                : loudest < 0.03 ? T("Son très faible. Rapproche-toi ou choisis un autre micro.", "Very quiet. Move closer or choose another microphone.") : T("Le micro fonctionne.", "The microphone works.");
             settings.Visibility = loudest < 0.001 ? Visibility.Visible : Visibility.Collapsed;
             level.Visibility = Visibility.Collapsed; test.IsEnabled = true;
-        }, true);
-        Row(test, level, heard, settings);
+        };
     }
     // Only the level is kept, never the sound.
     async Task<double> Listen(Action<double> show)
@@ -200,7 +207,7 @@ partial class MainWindow
             {
                 interrupted = true; Stop();
             }
-            else if (!busy && (page == 2 || page == SetupPage)) Draw();
+            else if (!busy && page is 0 or 2 or SetupPage) Draw();
         }
         catch (NAudio.MmException e) { Error(e); }
     }

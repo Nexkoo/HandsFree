@@ -13,7 +13,7 @@ partial class MainWindow
     DateTime started, unloadAt = DateTime.MaxValue;
     Desktop.Target target;
     bool stopping, released, testing, interruptTest;
-    readonly Button cancel = new() { HorizontalAlignment = HorizontalAlignment.Right, Padding = new(10, 4, 10, 4), Visibility = Visibility.Collapsed };
+    readonly Button cancel = new() { HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, 2, 0, 8), Visibility = Visibility.Collapsed };
 
     void Begin(string message)
     {
@@ -32,7 +32,7 @@ partial class MainWindow
         cancel.Visibility = Visibility.Collapsed;
 
         if (overlay.IsVisible) EndOverlay();
-        if (hotkey == 0) status.Text = T("Raccourci indisponible • Réglages", "Shortcut unavailable • Settings");
+        if (hotkey == 0) status.Text = T("Raccourci indisponible. Modifie-le dans Réglages.", "Shortcut unavailable. Change it in Settings.");
     }
     async Task Import(Model m, string path)
     {
@@ -118,6 +118,8 @@ partial class MainWindow
         if (message == 0x8001) Restore();
         // The installer asks before an update. A dictation in progress is never cut.
         if (message == 0x8002 && !busy) Dispatcher.InvokeAsync(Exit);
+        if (message == 0x1a) UpdateTray();
+        if (Snap(message, w, l) is { } answer) { handled = true; return answer; }
         if (message != 0x312) return 0;
         handled = true;
         if (w == 2) Cancel();
@@ -148,7 +150,8 @@ partial class MainWindow
             // In automatic mode a long press ends on release, a short one waits for the next press.
             if ((up && StopsOnRelease(o.Mode, elapsed)) || elapsed.TotalMinutes >= 60) Stop();
         }
-        else if (!busy)
+        else if (busy) { if (waveBox.IsVisible) CalmOverlay(); }
+        else
         {
             if (!overlay.IsVisible) timer.Interval = TimeSpan.FromSeconds(2);
             if (o.Unloads && DateTime.Now > unloadAt) { engine.Dispose(); unloadAt = DateTime.MaxValue; }
@@ -160,7 +163,7 @@ partial class MainWindow
         if (target.Window == 0 || target.Window == handle) { status.Text = T("Sélectionne un champ dans une autre application.", "Focus another app first."); return; }
         Begin(T("Écoute…", "Listening…"));
 
-        if (!Desktop.Escape(handle)) status.Text = T("Échap indisponible • bouton Annuler", "Esc unavailable • use Cancel");
+        if (!Desktop.Escape(handle)) status.Text = T("Échap indisponible, utilise Annuler.", "Esc unavailable, use Cancel.");
         audio.Reset(o.Live, o.Live && Active.Streams); interrupted = stopping = released = false; started = DateTime.Now;
         try
         {
@@ -196,7 +199,7 @@ partial class MainWindow
             gpuDown = true;
             // The text so far is lost with the engine. Live sends the whole recording again.
             if (flow != Flow.None) throw;
-            if (recording == null) bubble.Text = T("Nouvel essai sur CPU", "Retrying on CPU");
+            if (recording == null) Say(T("Nouvel essai sur CPU", "Retrying on CPU"));
             return await engine.Run(Active.FileName, false, lang, pcm, token, o.Corrections.Hint());
         }
     }
@@ -204,18 +207,17 @@ partial class MainWindow
     {
         if (recording == null) return;
         recording.Dispose(); recording = null; Unmute();
-        wave.Visibility = Visibility.Collapsed;
         if (o.Sounds) System.Media.SystemSounds.Beep.Play();
         string pending = "";
         try
         {
             var sw = Stopwatch.StartNew();
-            status.Text = bubble.Text = T("Transcription…", "Transcribing…");
+            Say(status.Text = T("Transcription", "Transcribing"));
             try
             {
                 await live!.Finish((index, total) =>
                 {
-                    if (total > 1) status.Text = bubble.Text = T("Transcription", "Transcribing") + $"  {index}/{total}";
+                    if (total > 1) Say(status.Text = T("Transcription", "Transcribing") + $" {index}/{total}");
                 });
             }
             finally { pending = live!.Text; }
@@ -224,13 +226,14 @@ partial class MainWindow
             if (failure != null || interrupted) throw new IOException(T("Microphone interrompu", "Microphone interrupted"), failure);
             var transcription = pending;
             long ms = sw.ElapsedMilliseconds;
-            if (pending.Length == 0) { status.Text = bubble.Text = T("Aucune voix détectée", "No speech detected"); return; }
+            if (pending.Length == 0) { Say(status.Text = T("Aucune voix détectée", "No speech detected")); return; }
             await Desktop.Insert(target, o.TrailingSpace && o.Submit == 0 ? pending + " " : pending, o.Paste ? Insertion.Paste : o.TypeOnly ? Insertion.Type : Insertion.Fast, work!.Token);
             pending = "";
             // The text is already in the field. Nothing below may report the dictation as failed.
             bool extras = (o.Submit == 0 || Desktop.Submit(target, o.Submit == 2)) & (!o.CopyResult || Desktop.Copy(transcription));
-            status.Text = bubble.Text = $"✓   {(UseGpu ? "Vulkan" : "CPU")}   ·   {ms} ms";
-            if (!extras) status.Text += "   ·   " + T("envoi ou copie impossible", "could not send or copy");
+            Say(T("Texte écrit", "Text entered")); tick.Visibility = Visibility.Visible;
+            status.Text = T("Texte écrit en ", "Text entered in ") + $"{ms} ms, " + (UseGpu ? T("carte graphique", "graphics card") : T("processeur", "processor"));
+            if (!extras) status.Text += ", " + T("envoi ou copie impossible", "could not send or copy");
             if (o.History)
             {
                 Options.Write(Options.Journal, new[] { $"{DateTime.Now:g}   {transcription}" }.Concat(History()).Take(100).ToArray());
@@ -239,10 +242,10 @@ partial class MainWindow
         }
         catch (Exception e)
         {
-            if (work?.IsCancellationRequested == true || e is OperationCanceledException) status.Text = bubble.Text = T("Annulé", "Cancelled");
+            if (work?.IsCancellationRequested == true || e is OperationCanceledException) Say(status.Text = T("Annulé", "Cancelled"));
             else
             {
-                Error(e); bubble.Text = T("Vérifie HandsFree", "Check HandsFree");
+                Error(e); Say(T("Vérifie HandsFree", "Check HandsFree"));
                 if (pending.Length > 0)
                 {
                     recovery.Text = pending + (recovery.Text.Length == 0 ? "" : Environment.NewLine + recovery.Text); recovery.Visibility = clearRecovery.Visibility = Visibility.Visible;

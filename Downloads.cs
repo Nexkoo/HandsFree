@@ -9,14 +9,14 @@ partial class MainWindow
     // The first entry is being downloaded. Each one remembers which model was active when it was requested.
     readonly List<(Model Model, string Active)> queue = new();
     CancellationTokenSource? transfer;
-    readonly ProgressBar transferBar = new() { Height = 6, Margin = new(22, 0, 22, 4), Foreground = Accent, BorderThickness = new(0) };
-    readonly TextBlock transferText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+    readonly ProgressBar transferBar = new() { Margin = new(0, 2, 0, 8) };
+    readonly TextBlock transferText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel transferPanel = new() { Visibility = Visibility.Collapsed };
     readonly Button pause;
     Button TransferStrip()
     {
         var button = ButtonOf("", () => transfer?.Cancel(), true);
-        var line = new DockPanel { Margin = new(22, 6, 14, 2) };
+        var line = new DockPanel { Margin = new(0, 8, 0, 4) };
         DockPanel.SetDock(button, Dock.Right); line.Children.Add(button); line.Children.Add(transferText);
         transferPanel.Children.Add(line); transferPanel.Children.Add(transferBar);
         return button;
@@ -25,7 +25,7 @@ partial class MainWindow
     {
         if (m.Installed || queue.Any(q => q.Model == m)) return;
         long missing = m.Bytes - m.PartialBytes - new DriveInfo(Path.GetPathRoot(Model.Folder)!).AvailableFreeSpace;
-        if (missing > 0) { status.Text = T($"Espace disque insuffisant. Libère encore {Model.Amount(missing)}.", $"Not enough disk space. Free another {Model.Amount(missing)}."); return; }
+        if (missing > 0) { status.Text = Units(T($"Espace disque insuffisant. Libère encore {Model.Amount(missing)}.", $"Not enough disk space. Free another {Model.Amount(missing)}.")); return; }
         queue.Add((m, Active.Id));
         if (queue.Count == 1) _ = RunQueue();
         Refresh();
@@ -57,17 +57,17 @@ partial class MainWindow
                     if (session != transfer) return;
                     meter.Add(p.Done, Environment.TickCount64);
                     transferBar.Value = p.Total > 0 ? 100d * p.Done / p.Total : 0;
-                    transferText.Text = m.Name + "   ·   " + (p.Done >= p.Total ? T("Vérification du fichier…", "Checking the file…")
-                        : $"{Model.Amount(p.Done)} / {Model.Amount(p.Total)}" + (meter.Speed > 0 ? $"   ·   {meter.Speed / 1048576:0.0} MiB/s   ·   {Remaining((p.Total - p.Done) / meter.Speed)}" : ""));
+                    transferText.Text = m.Name + " : " + (p.Done >= p.Total ? T("Vérification du fichier…", "Checking the file…")
+                        : Units($"{Model.Amount(p.Done)} / {Model.Amount(p.Total)}" + (meter.Speed > 0 ? $", {meter.Speed / 1048576:0.0} MiB/s, {Remaining((p.Total - p.Done) / meter.Speed)}" : "")));
                 });
                 await Task.Run(() => Persist(() => m.Install(null, progress, session.Token), () => m.PartialBytes,
-                    () => Dispatcher.InvokeAsync(() => transferText.Text = m.Name + "   ·   " + T("Connexion perdue. Nouvel essai…", "Connection lost. Trying again…")),
+                    () => Dispatcher.InvokeAsync(() => transferText.Text = m.Name + " : " + T("Connexion perdue. Nouvel essai…", "Connection lost. Trying again…")),
                     n => Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 1 << n)), session.Token), session.Token));
                 done = true;
             }
             catch (Exception e)
             {
-                if (session.IsCancellationRequested) status.Text = T("Téléchargement en pause   ·   ", "Download paused   ·   ") + m.Name;
+                if (session.IsCancellationRequested) status.Text = T("Téléchargement en pause : ", "Download paused: ") + m.Name;
                 else Error(e is IOException or HttpRequestException ? new IOException(T("Téléchargement interrompu. Vérifie la connexion, puis reprends-le.", "Download interrupted. Check the connection, then resume it.")) : e);
             }
             transfer = null; transferPanel.Visibility = Visibility.Collapsed;

@@ -15,7 +15,7 @@ HandsFree est une application de dictée locale pour Windows 11 x64, éditée pa
 - Les téléchargements de modèles sont déclenchés par l’utilisateur. Vérifier les empreintes avant activation. Garder Whisper Tiny utilisable hors ligne, l’isolation du moteur et le repli GPU vers CPU.
 - Garder le fil WPF disponible. Respecter l’annulation, la perte de focus, la récupération du texte et la confidentialité du presse-papiers. Ne jamais insérer une hypothèse intermédiaire dans l’application cible.
 - Préserver les configurations existantes, les modèles installés et l’ordre des cinq premiers modèles, lus par indice dans les configurations antérieures à la 1.4.0. Maintenir les interfaces française et anglaise, les thèmes clair, sombre et système, le clavier et la réduction des animations.
-- Utiliser la compétence `ui-ux-pro-max` pour les interfaces quand elle est disponible. Cibler WPF. Employer les styles communs de [Buttons.xaml](Buttons.xaml) et [Presentation.cs](Presentation.cs). Attendre le logo fourni par le propriétaire.
+- Utiliser la compétence `ui-ux-pro-max` pour les interfaces quand elle est disponible. Cibler WPF. Employer les styles communs de [Buttons.xaml](Buttons.xaml) et les éléments de [Theme.cs](Theme.cs). Conserver la direction validée : noir et blanc, un seul trait de 2,5 pixels, rouge seulement pendant l’écoute.
 
 ## Vérification et livraison
 

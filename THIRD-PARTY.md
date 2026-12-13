@@ -4,6 +4,8 @@ HandsFree uses Whisper (OpenAI), whisper.cpp (Georgi Gerganov), Whisper.net (San
 
 Sherpa-ONNX 1.13.8 (k2-fsa) is distributed under Apache-2.0. ONNX Runtime (Microsoft) is distributed under MIT. See LICENSE-sherpa-onnx.txt and LICENSE-onnxruntime.txt.
 
+The interface embeds Source Sans 3 (Copyright 2010-2024 Adobe) and Literata (Copyright 2017 The Literata Project Authors), unchanged, under the SIL Open Font License 1.1. See LICENSE-source-sans.txt and LICENSE-literata.txt.
+
 Optional Parakeet Ultra weights are derived from NVIDIA Parakeet TDT 0.6B v3, post-trained by Moondream, and exported and quantized to ONNX INT8 by leogaudin. HandsFree uses the four export files unchanged. Attribution and license [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 - [NVIDIA original](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)

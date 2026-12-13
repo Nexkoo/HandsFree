@@ -1,4 +1,4 @@
-# Architecture de HandsFree 1.5.0
+# Architecture de HandsFree 1.6.0
 
 ## Du raccourci au champ de texte
 
@@ -58,7 +58,9 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 | Source | Rôle |
 | --- | --- |
 | [MainWindow.cs](MainWindow.cs) | Navigation, réglages, modèles, historique, zone de notification et tests WPF |
-| [Presentation.cs](Presentation.cs) et [Buttons.xaml](Buttons.xaml) | Assistant, tableau de bord, thèmes, capsule sans activation et styles |
+| [Presentation.cs](Presentation.cs) et [Buttons.xaml](Buttons.xaml) | Assistant, accueil, capsule sans activation et styles |
+| [Theme.cs](Theme.cs) | Couleurs, polices, barre de titre et éléments communs des pages |
+| [Logo.cs](Logo.cs) | Dessin vectoriel du logo et icône de la zone de notification |
 | [DictionaryPage.cs](DictionaryPage.cs) | Édition et aperçu local des mots et des substitutions |
 | [Vocabulary.cs](Vocabulary.cs) | Recherche des mots attendus par prononciation approchée |
 | [Comparison.cs](Comparison.cs) | Comparaison des modèles installés et distance d’édition sur les mots |
