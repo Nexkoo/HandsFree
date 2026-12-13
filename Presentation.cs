@@ -5,7 +5,8 @@ partial class MainWindow
 {
     readonly StackPanel footer = new();
     readonly ScrollViewer scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly TextBlock promise = new() { FontSize = 15, Margin = new(29, 8, 14, 18) };
+    readonly TextBlock promiseText = new() { FontSize = 15 }, promiseLaw = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly StackPanel promise = new() { Margin = new(29, 8, 14, 16), HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent };
     readonly DispatcherTimer fadeTimer = new() { Interval = TimeSpan.FromSeconds(1.15) };
 
     // The capsule stays dark in both themes, over any application.
@@ -125,10 +126,13 @@ partial class MainWindow
     void Navigate(int index)
     {
         if (page == 5 && index != 5) { comparisonFile = null; reference = Measurement.Reference; scores.Clear(); failures.Clear(); }
-        bool fromMenu = menu.IsKeyboardFocusWithin;
+        bool fromMenu = menu.IsKeyboardFocusWithin, moved = page != index;
         page = index; scroll.ScrollToTop(); Draw();
         if (fromMenu) current?.Focus();
-        if (Motion) pages.BeginAnimation(OpacityProperty, new DoubleAnimation(.25, 1, TimeSpan.FromMilliseconds(170)));
+        if (!Motion || !moved) return;
+        var rise = new TranslateTransform(); pages.RenderTransform = rise;
+        var ease = new CubicEase(); var time = TimeSpan.FromMilliseconds(180);
+        pages.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease }); rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, time) { EasingFunction = ease });
     }
     string[]? cards;
     bool guessed;
@@ -225,6 +229,7 @@ partial class MainWindow
         At(say, 1, Keys()).VerticalAlignment = VerticalAlignment.Center;
         Put(say);
 
+        if (ready) Fact(T("Mise à jour", "Update"), $"HandsFree {update!.Number}", T("HandsFree se ferme, puis se rouvre.", "HandsFree closes, then opens again."), LinkOf(T("Installer", "Install"), async () => await Install()));
         var model = Fact(T("Modèle", "Model"), Active.Name, UseGpu ? T("sur la carte graphique", "on the graphics card") : T("sur le processeur", "on the processor"), LinkOf(T("Changer", "Change"), () => Navigate(1)));
         if (Active.Bytes > o.SizeLimit) model.Children.Add(Hint(T("Ce modèle est lent sur ce PC. Un modèle plus léger répondra plus vite.", "This model is slow on this PC. A lighter one will answer faster.")));
         var choice = Suggested(MainLanguage);

@@ -7,6 +7,7 @@ SetCompressor zlib
 !include MUI2.nsh
 !include x64.nsh
 !include LogicLib.nsh
+!include FileFunc.nsh
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Nexko.HandsFree"
 !define MUI_ABORTWARNING
 !define MUI_ICON "logo.ico"
@@ -30,9 +31,12 @@ LangString CloseText ${LANG_ENGLISH} "HandsFree is open. Close it to continue?"
 LangString QuitText ${LANG_FRENCH} "HandsFree est encore ouvert. Quitte-le depuis son icône près de l’horloge, puis réessaie."
 LangString QuitText ${LANG_ENGLISH} "HandsFree is still open. Quit it from its icon near the clock, then try again."
 
-!macro CheckRunning
+; Set when HandsFree updates itself: "window" or "tray", the way it must come back.
+Var Updating
+
+!macro CheckRunning UN
   FindWindow $0 "" "${TITLE}"
-  StrCmp $0 0 ready
+  StrCmp $0 0 closed
   MessageBox MB_OKCANCEL|MB_ICONQUESTION "$(CloseText)" /SD IDOK IDOK close
   Abort
   close:
@@ -48,18 +52,51 @@ LangString QuitText ${LANG_ENGLISH} "HandsFree is still open. Quit it from its i
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(QuitText)" /SD IDCANCEL IDRETRY close
   Abort
   closed:
-  ; The engine process ends just after the window.
-  Sleep 1000
+  ; The engine process ends just after the window. Until then its files are locked, and a silent setup would skip them.
+  StrCpy $1 0
+  locked:
+  IfFileExists "$INSTDIR\HandsFree.exe" 0 ready
+  ClearErrors
+  FileOpen $2 "$INSTDIR\HandsFree.exe" a
+  IfErrors 0 free
+  Sleep 250
+  IntOp $1 $1 + 1
+  IntCmp $1 40 0 locked
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(QuitText)" /SD IDCANCEL IDRETRY close
+  Call ${UN}Return
+  Abort
+  free:
+  FileClose $2
   ready:
 !macroend
+!macro Return UN
+Function ${UN}Return
+  StrCmp $Updating "" done
+  StrCpy $3 ""
+  StrCmp $Updating "tray" 0 +2
+  StrCpy $3 "--tray"
+  Exec '"$INSTDIR\HandsFree.exe" $3'
+  done:
+FunctionEnd
+!macroend
+!insertmacro Return ""
+!insertmacro Return "un."
 Function .onInit
   ${IfNot} ${RunningX64}
     Abort
   ${EndIf}
-  !insertmacro CheckRunning
+  ${GetParameters} $0
+  ${GetOptions} $0 "/UPDATE=" $Updating
+  !insertmacro CheckRunning ""
+FunctionEnd
+Function .onInstSuccess
+  Call Return
+FunctionEnd
+Function .onInstFailed
+  Call Return
 FunctionEnd
 Function un.onInit
-  !insertmacro CheckRunning
+  !insertmacro CheckRunning "un."
 FunctionEnd
 
 Section "HandsFree + Whisper Tiny"
@@ -87,6 +124,8 @@ Section "un.HandsFree"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "HandsFree"
   DeleteRegKey HKCU "${KEY}"
   !include ".cache\remove.nsh"
+  Delete "$LOCALAPPDATA\HandsFree\updates\*.*"
+  RMDir "$LOCALAPPDATA\HandsFree\updates"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

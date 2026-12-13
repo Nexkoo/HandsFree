@@ -155,6 +155,9 @@ class Options
     public long SizeLimit { get; set; } = long.MaxValue;
     public bool Paste { get; set; }
     public bool TypeOnly { get; set; }
+    // Longest time in ms for a text to appear in progressive mode.
+    public const int Shortest = 100, Longest = 3000;
+    public int Duration { get; set; } = 400;
     public bool CopyResult { get; set; }
     public bool TrailingSpace { get; set; }
     // 0 nothing, 1 Enter, 2 Ctrl+Enter
@@ -162,6 +165,7 @@ class Options
     public bool MuteOutput { get; set; }
     public bool StartHidden { get; set; }
     public bool HideTray { get; set; }
+    public bool Updates { get; set; } = true;
     // Memory: 0 unload after use, 1 five minutes, 2 keep, 3 fifteen minutes, 4 one hour. Saved by number.
     [System.Text.Json.Serialization.JsonIgnore] public bool Unloads => Memory is 1 or 3 or 4;
     [System.Text.Json.Serialization.JsonIgnore] public int IdleMinutes => Memory switch { 3 => 15, 4 => 60, _ => 5 };
@@ -202,6 +206,7 @@ class Options
         if (o.Position is < 0 or > 3) o.Position = 0;
         if (o.Device is < 0 or > 15) o.Device = 0;
         if (o.Submit is < 0 or > 2) o.Submit = 0;
+        if (o.Duration is < Shortest or > Longest) o.Duration = 400;
         // Before 1.4.0 the language was a position: automatic, French, English.
         o.Speech ??= o.Language switch { 1 => "fr", 2 => "en", _ => Spoken.Auto };
         if (o.Speech != Spoken.Auto && !Spoken.All.Contains(o.Speech)) o.Speech = Spoken.Auto;

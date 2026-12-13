@@ -2,6 +2,22 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.7.0
+
+- Mises à jour intégrées : HandsFree cherche une nouvelle version au démarrage puis chaque jour, la télécharge et vérifie son empreinte. **Installer** la met en place et rouvre l’application. Rien ne s’installe sans clic ni pendant une dictée. La recherche automatique se désactive dans **Réglages → Application**.
+- Menu de l’icône près de l’horloge redessiné : état du raccourci, copie de la dernière dictée, choix du modèle et du micro, mise à jour et réglages. Un clic gauche ouvre la fenêtre.
+- L’installateur attend la libération des fichiers avant de les remplacer, au lieu de risquer une installation incomplète.
+
+## 1.6.1
+
+- Téléchargements dans un bandeau au bas de la fenêtre, dont le bord supérieur sert de barre de progression. **Pause** garde la place et la partie reçue, **Reprendre** continue, **Annuler** supprime la partie reçue et passe au suivant.
+- Durée maximale d’écriture réglable de 0,1 à 3 secondes en mode progressif, dans **Réglages → Sortie**. La valeur par défaut reste 0,4 seconde. Échap arrête une écriture en cours.
+- Menus déroulants, détails des modèles et changements de page animés. Les animations suivent le réglage de Windows.
+- Le contour bleu n’apparaît plus après un clic. Il reste affiché au clavier.
+- Liens simplifiés : le soulignement répond à la souris, sans fond gris.
+- Section **Essai** retirée du dictionnaire. Mention RGPD sous « Tout reste sur ce PC ».
+- Dans une petite fenêtre, les noms des modèles ne sont plus écrasés.
+
 ## 1.6.0
 
 - Nouvelle identité en noir et blanc autour du logo : fenêtre, icônes, zone de notification et installateur. Titres en Literata et textes en Source Sans 3, fournis avec l’application.

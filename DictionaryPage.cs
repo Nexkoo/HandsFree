@@ -19,7 +19,6 @@ partial class MainWindow
     }
 
     string spoken = "", written = "";
-    string? example;
     string? editing;
     bool editingRule;
     void DictionaryPage()
@@ -28,9 +27,6 @@ partial class MainWindow
         Heading(T("Dictionnaire", "Dictionary"));
         var intro = LabelOf(T("Écris seulement le mot, par exemple MC Mindlab. HandsFree le cherche à l’oreille. Si une erreur revient toujours, ajoute-la à droite.", "Just enter the word, such as MC Mindlab. HandsFree finds it by sound. If the same mistake keeps coming back, add it on the right."), 17, Dim);
         intro.MaxWidth = 620; intro.HorizontalAlignment = HorizontalAlignment.Left; Put(intro);
-        var preview = LabelOf("");
-        string Example() => example ?? T("Euh, next co utilise git hub et type script !", "Um, next co uses git hub and type script!");
-        void Refresh() => preview.Text = c.Apply(Example());
         var fields = Columns(Fill, new(12), Fill, new(12), GridLength.Auto); fields.Margin = new(0, 10, 0, 2);
         TextBox Entry(string caption, string value, int column)
         {
@@ -105,16 +101,9 @@ partial class MainWindow
         }
         Group("Corrections", () =>
         {
-            Check(T("Vocabulaire technique", "Technical terms"), c.Technical, b => { c.Technical = b; Refresh(); }, "GitHub, TypeScript, C#…");
-            Check(T("Retirer les hésitations", "Remove fillers"), c.Fillers, b => { c.Fillers = b; Refresh(); }, T("euh, hum, um…", "uh, um, hmm…"));
-            Check(T("Espaces insécables avant la ponctuation française", "French spacing before punctuation"), c.French, b => { c.French = b; Refresh(); });
-        });
-        Group(T("Essai", "Try it"), () =>
-        {
-            var sample = Input(T("Essayer une phrase", "Try a sentence"), Example(), 500, true);
-            sample.TextChanged += (_, _) => { example = sample.Text; Refresh(); };
-            Put(sample); preview.Margin = new(18, 10, 0, 4); Put(preview); Refresh();
-            Put(Hint(T("Les corrections s’appliquent après la transcription, avant l’insertion et l’historique.", "Corrections run after transcription, before insertion and history.")));
+            Check(T("Vocabulaire technique", "Technical terms"), c.Technical, b => c.Technical = b, "GitHub, TypeScript, C#…");
+            Check(T("Retirer les hésitations", "Remove fillers"), c.Fillers, b => c.Fillers = b, T("euh, hum, um…", "uh, um, hmm…"));
+            Check(T("Espaces insécables avant la ponctuation française", "French spacing before punctuation"), c.French, b => c.French = b);
         });
     }
 }

@@ -2,6 +2,10 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Windows.Automation;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Media.Animation;
 
 // Models download one after the other in the background, so dictation stays available.
 partial class MainWindow
@@ -9,17 +13,68 @@ partial class MainWindow
     // The first entry is being downloaded. Each one remembers which model was active when it was requested.
     readonly List<(Model Model, string Active)> queue = new();
     CancellationTokenSource? transfer;
-    readonly ProgressBar transferBar = new() { Margin = new(0, 2, 0, 8) };
-    readonly TextBlock transferText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
-    readonly StackPanel transferPanel = new() { Visibility = Visibility.Collapsed };
-    readonly Button pause;
-    Button TransferStrip()
+    bool paused, abandoned, running, docked, held;
+    long received;
+    double left;
+    string? notice;
+    Func<Model, IProgress<(long Done, long Total)>, CancellationToken, Task> install = (m, progress, cancel) => m.Install(null, progress, cancel);
+    // A strip at the bottom of the window. Its top edge is the progress line.
+    const int DockHeight = 56;
+    readonly ProgressBar transferBar = new() { Height = 2.5, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Margin = new(0, -1, 0, 0) };
+    readonly TextBlock transferText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    readonly DockPanel transferLine = new();
+    readonly Border transferDock = new() { Height = DockHeight, VerticalAlignment = VerticalAlignment.Bottom, BorderThickness = new(0, 1, 0, 0), Visibility = Visibility.Collapsed };
+    readonly TranslateTransform transferShift = new(0, DockHeight);
+    void DrawTransfer()
     {
-        var button = ButtonOf("", () => transfer?.Cancel(), true);
-        var line = new DockPanel { Margin = new(0, 8, 0, 4) };
-        DockPanel.SetDock(button, Dock.Right); line.Children.Add(button); line.Children.Add(transferText);
-        transferPanel.Children.Add(line); transferPanel.Children.Add(transferBar);
-        return button;
+        if (queue.Count > 0)
+        {
+            string name = queue[0].Model.Name; bool focused = transferLine.IsKeyboardFocusWithin;
+            var hold = LinkOf(paused ? T("Reprendre", "Resume") : "Pause", TogglePause); var drop = LinkOf(T("Annuler", "Cancel"), Abandon);
+            transferLine.Children.Clear();
+            foreach (var (link, about) in new[] { (drop, T("Annuler le téléchargement de ", "Cancel the download of ")), (hold, paused ? T("Reprendre ", "Resume ") : T("Mettre en pause ", "Pause ")) })
+            {
+                link.Margin = new(16, 0, -4, 0); link.VerticalAlignment = VerticalAlignment.Center;
+                AutomationProperties.SetName(link, about + name); DockPanel.SetDock(link, Dock.Right); transferLine.Children.Add(link);
+            }
+            transferLine.Children.Add(transferText);
+            if (focused) hold.Focus();
+            transferBar.SetResourceReference(ForegroundProperty, paused ? "Off" : "Fg"); AutomationProperties.SetName(transferBar, T("Progression du téléchargement", "Download progress"));
+            if (transfer == null) { received = queue[0].Model.PartialBytes; Advance(false); }
+            SayTransfer();
+        }
+        ShowTransfer(queue.Count > 0);
+    }
+    void SayTransfer()
+    {
+        if (queue.Count == 0) return;
+        var m = queue[0].Model; int waiting = queue.Count - 1;
+        string text = !paused && notice != null ? notice : (paused ? T("En pause, ", "Paused, ") : "") + Units($"{Model.Amount(received)} {T("sur", "of")} {Model.Amount(m.Bytes)}") + (paused || left <= 0 ? "" : ", " + Remaining(left));
+        transferText.Inlines.Clear();
+        transferText.Inlines.Add(new Run(m.Name) { FontWeight = FontWeights.SemiBold });
+        transferText.Inlines.Add(scroll.ActualWidth < 760 ? new LineBreak() : new Run("   "));
+        transferText.Inlines.Add(new Run(text + (waiting > 0 ? $", {waiting} " + T("en attente", "waiting") : "")) { FontSize = 16, Foreground = Dim });
+    }
+    void Advance(bool moving)
+    {
+        double value = 100d * received / Math.Max(1, queue[0].Model.Bytes);
+        if (moving && Motion) transferBar.BeginAnimation(RangeBase.ValueProperty, new DoubleAnimation(value, TimeSpan.FromMilliseconds(250)));
+        else { transferBar.BeginAnimation(RangeBase.ValueProperty, null); transferBar.Value = value; }
+    }
+    // Slides over the page. The room is taken once it has arrived and given back before it leaves, so the page never jumps.
+    void ShowTransfer(bool show)
+    {
+        if (show == docked) return;
+        docked = show; transferDock.Visibility = Visibility.Visible;
+        if (!show) { held = false; Center(); }
+        void End()
+        {
+            if (docked != show) return;
+            if (show) { held = true; Center(); } else transferDock.Visibility = Visibility.Collapsed;
+        }
+        double to = show ? 0 : DockHeight;
+        if (Motion) transferShift.BeginAnimation(TranslateTransform.YProperty, Glide(to, show ? 300 : 200, End));
+        else { transferShift.BeginAnimation(TranslateTransform.YProperty, null); transferShift.Y = to; End(); }
     }
     void Download(Model m)
     {
@@ -27,14 +82,25 @@ partial class MainWindow
         long missing = m.Bytes - m.PartialBytes - new DriveInfo(Path.GetPathRoot(Model.Folder)!).AvailableFreeSpace;
         if (missing > 0) { status.Text = Units(T($"Espace disque insuffisant. Libère encore {Model.Amount(missing)}.", $"Not enough disk space. Free another {Model.Amount(missing)}.")); return; }
         queue.Add((m, Active.Id));
-        if (queue.Count == 1) _ = RunQueue();
+        DrawTransfer(); _ = RunQueue();
         Refresh();
     }
-    void Unqueue(Model m)
+    // A pause keeps the received part and the place in the queue.
+    void TogglePause()
     {
-        if (queue.Count > 0 && queue[0].Model == m) transfer?.Cancel();
-        else { queue.RemoveAll(q => q.Model == m); Refresh(); }
+        paused = !paused;
+        if (paused) transfer?.Cancel(); else _ = RunQueue();
+        DrawTransfer(); Refresh();
     }
+    // Deletes the received part, then goes on with the next model.
+    void Abandon()
+    {
+        if (queue.Count == 0) return;
+        paused = false;
+        if (transfer != null) { abandoned = true; transfer.Cancel(); return; }
+        Discard(queue[0].Model); queue.RemoveAt(0); DrawTransfer(); _ = RunQueue(); Refresh();
+    }
+    void Discard(Model m) { try { if (m.Installed || m.PartialBytes > 0) m.Delete(); } catch (Exception e) { Error(e); } }
     // Pages with typed text are left alone.
     void Refresh()
     {
@@ -43,45 +109,56 @@ partial class MainWindow
     }
     async Task RunQueue()
     {
-        while (queue.Count > 0 && !exiting)
+        if (running) return;
+        running = true;
+        try { while (queue.Count > 0 && !paused && !exiting) await RunFirst(); } finally { running = false; }
+    }
+    async Task RunFirst()
+    {
+        var (m, before) = queue[0];
+        using var session = transfer = new();
+        received = m.PartialBytes; left = 0; notice = null; Advance(false); DrawTransfer();
+        bool done = false, lost = false;
+        try
         {
-            var (m, before) = queue[0];
-            using var session = transfer = new();
-            transferPanel.Visibility = Visibility.Visible; transferBar.Value = 0; transferText.Text = m.Name;
-            bool done = false;
-            try
+            var meter = new Meter();
+            var progress = new Progress<(long Done, long Total)>(p =>
             {
-                var meter = new Meter();
-                var progress = new Progress<(long Done, long Total)>(p =>
-                {
-                    if (session != transfer) return;
-                    meter.Add(p.Done, Environment.TickCount64);
-                    transferBar.Value = p.Total > 0 ? 100d * p.Done / p.Total : 0;
-                    transferText.Text = m.Name + " : " + (p.Done >= p.Total ? T("Vérification du fichier…", "Checking the file…")
-                        : Units($"{Model.Amount(p.Done)} / {Model.Amount(p.Total)}" + (meter.Speed > 0 ? $", {meter.Speed / 1048576:0.0} MiB/s, {Remaining((p.Total - p.Done) / meter.Speed)}" : "")));
-                });
-                await Task.Run(() => Persist(() => m.Install(null, progress, session.Token), () => m.PartialBytes,
-                    () => Dispatcher.InvokeAsync(() => transferText.Text = m.Name + " : " + T("Connexion perdue. Nouvel essai…", "Connection lost. Trying again…")),
-                    n => Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 1 << n)), session.Token), session.Token));
-                done = true;
-            }
-            catch (Exception e)
-            {
-                if (session.IsCancellationRequested) status.Text = T("Téléchargement en pause : ", "Download paused: ") + m.Name;
-                else Error(e is IOException or HttpRequestException ? new IOException(T("Téléchargement interrompu. Vérifie la connexion, puis reprends-le.", "Download interrupted. Check the connection, then resume it.")) : e);
-            }
-            transfer = null; transferPanel.Visibility = Visibility.Collapsed;
-            if (exiting) return;
-            queue.RemoveAt(0);
-            if (!done) { Refresh(); continue; }
-            if (!IsVisible && !o.HideTray) tray.ShowBalloonTip(3000, "HandsFree", m.Name + T(" est prêt.", " is ready."), System.Windows.Forms.ToolTipIcon.Info);
-            // A dictation or a test in progress keeps its engine.
-            while (busy && !exiting) await Task.Delay(200);
-            if (exiting) return;
-            // Another choice made in the meantime wins.
-            if (Active.Id == before) Choose(m);
-            else { Refresh(); status.Text = m.Name + T(" est téléchargé.", " is downloaded."); }
+                if (session != transfer || paused) return;
+                meter.Add(p.Done, Environment.TickCount64);
+                received = p.Done; left = meter.Speed > 0 ? (p.Total - p.Done) / meter.Speed : 0;
+                notice = p.Done >= p.Total ? T("Vérification du fichier…", "Checking the file…") : null;
+                Advance(true); SayTransfer();
+            });
+            await Task.Run(() => Persist(() => install(m, progress, session.Token), () => m.PartialBytes,
+                () => Dispatcher.InvokeAsync(() => { notice = T("Connexion perdue. Nouvel essai…", "Connection lost. Trying again…"); SayTransfer(); }),
+                n => Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 1 << n)), session.Token), session.Token));
+            done = true;
         }
+        catch (Exception) when (session.IsCancellationRequested) { }
+        catch (Exception e)
+        {
+            lost = e is IOException or HttpRequestException { StatusCode: null or >= HttpStatusCode.InternalServerError };
+            Error(e is IOException or HttpRequestException ? new IOException(T("Téléchargement interrompu. Vérifie la connexion, puis reprends-le.", "Download interrupted. Check the connection, then resume it.")) : e);
+        }
+        transfer = null;
+        if (exiting) return;
+        if (abandoned) { abandoned = done = false; Discard(m); }
+        else if (!done && (lost || session.IsCancellationRequested))
+        {
+            // Still first in the queue, waiting for Resume.
+            paused |= lost; DrawTransfer(); Refresh(); return;
+        }
+        queue.RemoveAt(0); if (queue.Count == 0) paused = false;
+        DrawTransfer();
+        if (!done) { Refresh(); return; }
+        if (!IsVisible && !o.HideTray) tray.ShowBalloonTip(3000, "HandsFree", m.Name + T(" est prêt.", " is ready."), System.Windows.Forms.ToolTipIcon.Info);
+        // A dictation or a test in progress keeps its engine.
+        while (busy && !exiting) await Task.Delay(200);
+        if (exiting) return;
+        // Another choice made in the meantime wins.
+        if (Active.Id == before) Choose(m);
+        else { Refresh(); status.Text = m.Name + T(" est téléchargé.", " is downloaded."); }
     }
     string Remaining(double seconds) => seconds < 60 ? T("moins d’une minute", "less than a minute") : seconds < 3600 ? $"{Math.Ceiling(seconds / 60):0} min" : $"{(int)seconds / 3600} h {(int)seconds % 3600 / 60:00}";
 
@@ -115,6 +192,29 @@ partial class MainWindow
                 lost(); await wait(failures);
             }
         }
+    }
+
+    // The queue with a download that never ends, so no file and no network are involved.
+    async Task CheckQueue()
+    {
+        void Expect(bool ok, string name) { if (!ok) throw new InvalidOperationException("Queue · " + name); }
+        async Task Until(Func<bool> ready, string name) { for (int i = 0; i < 100 && !ready(); i++) await Task.Delay(20); Expect(ready(), name); }
+        var real = install; int started = 0; var models = Model.All.Where(m => !m.Old && !m.Installed && m.PartialBytes == 0).Take(2).ToArray();
+        if (models.Length < 2) return;
+        install = (m, progress, cancel) => { Interlocked.Increment(ref started); progress.Report((m.Bytes / 2, m.Bytes)); return Task.Delay(Timeout.Infinite, cancel); };
+        try
+        {
+            foreach (var m in models) queue.Add((m, Active.Id));
+            _ = RunQueue(); _ = RunQueue();
+            await Until(() => started == 1 && received == models[0].Bytes / 2, "start"); Expect(docked && transferDock.Visibility == Visibility.Visible, "strip");
+            TogglePause(); await Until(() => transfer == null && !running, "pause"); Expect(queue.Count == 2 && docked && paused, "paused model keeps its place");
+            TogglePause(); await Until(() => started == 2, "resume"); Expect(queue[0].Model == models[0], "same model");
+            TogglePause(); TogglePause(); await Until(() => started == 3 && transfer is { IsCancellationRequested: false }, "quick change of mind"); Expect(queue.Count == 2, "nothing lost");
+            Abandon(); await Until(() => started == 4, "next model"); Expect(queue.Count == 1 && queue[0].Model == models[1] && docked, "first one removed");
+            TogglePause(); await Until(() => !running, "pause again"); Abandon(); Expect(queue.Count == 0 && !paused && !docked, "empty");
+            await Until(() => transferDock.Visibility == Visibility.Collapsed && !held, "strip gone"); Expect(started == 4 && !abandoned, "idle");
+        }
+        finally { paused = true; transfer?.Cancel(); queue.Clear(); install = real; paused = false; }
     }
 
     sealed class Flaky(byte[] file) : HttpMessageHandler

@@ -1,4 +1,4 @@
-# Architecture de HandsFree 1.6.0
+# Architecture de HandsFree 1.7.0
 
 ## Du raccourci au champ de texte
 
@@ -28,7 +28,7 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 1. [Desktop.cs](Desktop.cs) enregistre le raccourci global. Le gestionnaire de messages de [Dictation.cs](Dictation.cs) déclenche la dictée en maintien ou en bascule. `Start` mémorise la fenêtre active et le champ natif exposé par Windows. Échap est réservé pendant l’opération quand le système le permet.
 2. NAudio fournit du PCM mono 16 bits à 16 kHz, soit 32 000 octets par seconde. Les tampons demandés durent 50 ms. `Capture.Add` copie immédiatement les données, car NAudio peut réutiliser son tampon. [Capture.cs](Capture.cs) expose un niveau sonore et découpe au milieu d’une pause de 300 ms. Le seuil suit le bruit ambiant. Les segments durent de 120 à 150 secondes, ou de 8 à 28 secondes en temps réel. Sans pause, la coupe tombe sur les 100 ms les plus calmes. `Capture` est verrouillée, car le fil audio écrit pendant que l’interface lit. La limite globale est une heure.
 3. `Stop` demande l’arrêt du micro. `RecordingStopped` programme `Complete` sur le Dispatcher WPF. `Capture.Finish` récupère les segments et rattache une fin très courte au segment précédent. Voir la section Temps réel pour le traitement pendant la capture.
-4. `Complete` attend `Live.Finish`, qui traite les segments restants. `Recognize` réessaie sur CPU en cas d’échec GPU hors annulation. `Complete` applique ensuite [Corrections.cs](Corrections.cs) une fois au texte assemblé. La vérification de cible précède l’insertion. En mode progressif, `Desktop.Insert` tape au plus 120 caractères, ou tape le début puis colle le reste. Si le presse-papiers ne peut pas être sauvegardé, tout est tapé. Le texte en attente peut être récupéré en mémoire si l’insertion échoue. L’historique n’est alimenté qu’après succès et sur activation explicite.
+4. `Complete` attend `Live.Finish`, qui traite les segments restants. `Recognize` réessaie sur CPU en cas d’échec GPU hors annulation. `Complete` applique ensuite [Corrections.cs](Corrections.cs) une fois au texte assemblé. La vérification de cible précède l’insertion. En mode progressif, `Desktop.Insert` tape les textes courts, ou tape le début puis colle le reste, pour que tout apparaisse dans la durée choisie (0,4 seconde par défaut, soit 120 caractères tapés au plus). Si le presse-papiers ne peut pas être sauvegardé, le reste est tapé aussi. Le texte en attente peut être récupéré en mémoire si l’insertion échoue. L’historique n’est alimenté qu’après succès et sur activation explicite.
 
 ### Temps réel
 
@@ -57,14 +57,16 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 
 | Source | Rôle |
 | --- | --- |
-| [MainWindow.cs](MainWindow.cs) | Navigation, réglages, modèles, historique, zone de notification et tests WPF |
+| [MainWindow.cs](MainWindow.cs) | Navigation, réglages, modèles, historique et tests WPF |
+| [TrayMenu.cs](TrayMenu.cs) | Menu de l’icône près de l’horloge |
+| [Updates.cs](Updates.cs) | Recherche, téléchargement, vérification et installation des nouvelles versions |
 | [Presentation.cs](Presentation.cs) et [Buttons.xaml](Buttons.xaml) | Assistant, accueil, capsule sans activation et styles |
 | [Theme.cs](Theme.cs) | Couleurs, polices, barre de titre et éléments communs des pages |
 | [Logo.cs](Logo.cs) | Dessin vectoriel du logo et icône de la zone de notification |
-| [DictionaryPage.cs](DictionaryPage.cs) | Édition et aperçu local des mots et des substitutions |
+| [DictionaryPage.cs](DictionaryPage.cs) | Édition des mots et des substitutions |
 | [Vocabulary.cs](Vocabulary.cs) | Recherche des mots attendus par prononciation approchée |
 | [Comparison.cs](Comparison.cs) | Comparaison des modèles installés et distance d’édition sur les mots |
-| [Downloads.cs](Downloads.cs) | File de téléchargement en arrière-plan, pause, reprise et nouveaux essais |
+| [Downloads.cs](Downloads.cs) | File de téléchargement en arrière-plan, pause, reprise, annulation, nouveaux essais et bandeau de progression |
 | [ModelsPage.cs](ModelsPage.cs) | Recherche, filtre par langue et cartes de modèles |
 | [Catalog.json](Catalog.json) | Modèles, révisions, empreintes, langues, licences et mesures publiées |
 | [Languages.cs](Languages.cs) | Codes et noms des langues, assemblage des écritures sans espaces |

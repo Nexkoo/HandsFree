@@ -3,12 +3,13 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 
-// Fast types the beginning, then pastes what is left so the whole text appears within 400 ms.
+// Fast types the beginning, then pastes what is left so the whole text appears within the chosen time.
 enum Insertion { Fast, Paste, Type }
 
 static class Desktop
 {
     [DllImport("user32")] public static extern nint GetForegroundWindow();
+    [DllImport("user32")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] static extern short GetAsyncKeyState(int key);
     [DllImport("user32")] static extern bool RegisterHotKey(nint window, int id, int mods, int key);
     [DllImport("user32")] public static extern bool UnregisterHotKey(nint window, int id);
@@ -97,46 +98,58 @@ static class Desktop
         try { Clipboard.SetDataObject(Private(text), true); return true; }
         catch (ExternalException) { return false; }
     }
-    public static async Task Insert(Target target, string text, Insertion mode, CancellationToken cancel)
+    // How many characters are typed before the rest is pasted, and over how many ms.
+    static (int Head, int Span) Plan(string text, int limit)
+    {
+        // The app still needs time to show the text, and handles typed characters one by one, so only a part can be typed in time.
+        int room = Math.Max(40, limit - 180), typed = room * 60 / 220;
+        int head = text.Length <= typed * 2 ? text.Length : text.LastIndexOf(' ', typed) + 1;
+        // A few words do not need three seconds.
+        return (head, Math.Min(room, Math.Max(220, head * 30)));
+    }
+    public static void Check()
+    {
+        string words = string.Concat(Enumerable.Repeat("mot ", 1000));
+        if (Plan("Bonjour", 400) != (7, 220) || Plan(words, 400) != (60, 220) || Plan("Bonjour", 3000) != (7, 220) || Plan(words, 3000) is not { Head: > 700 and < 800, Span: 2820 } || Plan(words, 100).Span != 40 || Plan(new string('a', 500), 400).Head != 0)
+            throw new Exception("Writing time");
+    }
+    public static async Task Insert(Target target, string text, Insertion mode, int limit, CancellationToken cancel)
     {
         for (int i = 0; i < 100 && new[] { 16, 17, 18, 91, 92 }.Any(Down); i++) await Task.Delay(20);
         cancel.ThrowIfCancellationRequested();
         if (new[] { 16, 17, 18, 91, 92 }.Any(Down) || Current() != target) throw new InvalidOperationException("Focus");
         void Type(string part) => Send(target, part.SelectMany(c => new[] { new Input { type = 1, scan = c, flags = 4 }, new Input { type = 1, scan = c, flags = 6 } }).ToArray());
         if (mode == Insertion.Type) { Type(text); return; }
-        // Apps handle typed characters one by one, so only a short part can be typed in time.
-        const int Typed = 60;
-        int head = mode == Insertion.Paste ? 0 : text.Length <= Typed * 2 ? text.Length : text.LastIndexOf(' ', Typed) + 1;
-        if (head == text.Length) { await TypeOver(text); return; }
+        var (head, span) = mode == Insertion.Paste ? (0, 0) : Plan(text, limit);
+        if (head > 0) await TypeOver(text[..head]);
+        if (head == text.Length) return;
         async Task TypeOver(string part)
         {
             var clock = Stopwatch.StartNew();
             for (int sent = 0; sent < part.Length;)
             {
-                int next = Math.Clamp((int)(part.Length * (clock.ElapsedMilliseconds + 20) / 220), sent + 1, part.Length);
+                int next = Math.Clamp((int)(part.Length * (clock.ElapsedMilliseconds + 20) / span), sent + 1, part.Length);
                 if (next < part.Length && char.IsLowSurrogate(part[next])) next++;
                 Type(part[sent..next]); sent = next;
-                if (sent < part.Length) await Task.Delay(10);
+                if (sent < part.Length) await Task.Delay(10, cancel);
             }
         }
-        uint initial = GetClipboardSequenceNumber();
-        var source = Clipboard.GetDataObject();
-        var previous = new DataObject();
-        var formats = source?.GetFormats(false) ?? [];
+        var previous = new DataObject(); string[] formats = [];
+        // Read after the typed part, which can last: something copied meanwhile must come back too.
         try
         {
+            uint initial = GetClipboardSequenceNumber();
+            var source = Clipboard.GetDataObject(); formats = source?.GetFormats(false) ?? [];
             foreach (var format in formats)
             {
                 var value = source!.GetData(format, false) ?? throw new InvalidOperationException("Clipboard · " + format);
                 previous.SetData(format, value, false);
             }
+            if (GetClipboardSequenceNumber() != initial) throw new InvalidOperationException("Clipboard");
         }
         // Content that cannot be restored must not be lost. Typing is slower but safe.
-        catch (Exception) when (mode == Insertion.Fast) { Type(text); return; }
-        var data = Private(text[head..]);
-        if (GetClipboardSequenceNumber() != initial) throw new InvalidOperationException("Clipboard");
-        if (head > 0) await TypeOver(text[..head]);
-        Clipboard.SetDataObject(data, false);
+        catch (Exception) when (mode == Insertion.Fast) { Type(text[head..]); return; }
+        Clipboard.SetDataObject(Private(text[head..]), false);
         uint stamp = GetClipboardSequenceNumber();
         try
         {

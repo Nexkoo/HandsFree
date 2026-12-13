@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
 using System.Windows.Shell;
@@ -34,10 +36,41 @@ partial class MainWindow
     const string CheckMark = "M4 10.5 8 14.5 16 5.5", Arrow = "M5 8 10 13 15 8";
 
     static Button ButtonOf(string text, Action action, bool quiet = false) => Styled(new Button { Content = text, Margin = new(0, 4, 8, 4) }, quiet ? "Quiet" : null, action);
+    // A thin grey underline that turns black and thicker under the mouse.
     static Button LinkOf(string text, Action action)
     {
-        var underline = new TextDecorationCollection { new TextDecoration(TextDecorationLocation.Underline, null, 2, TextDecorationUnit.Pixel, TextDecorationUnit.FontRecommended) };
-        return Styled(new Button { Content = new TextBlock { Text = text, TextDecorations = underline }, Margin = new(-4, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left }, "Link", action);
+        static Color Shade(string name) => ((SolidColorBrush)Application.Current.Resources[name]).Color;
+        var ink = new SolidColorBrush(Shade("Off")); var pen = new Pen(ink, 1);
+        var underline = new TextDecorationCollection { new TextDecoration(TextDecorationLocation.Underline, pen, 2, TextDecorationUnit.Pixel, TextDecorationUnit.Pixel) };
+        var link = Styled(new Button { Content = new TextBlock { Text = text, TextDecorations = underline }, Margin = new(-4, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left }, "Link", action);
+        void Stress(bool on)
+        {
+            var time = TimeSpan.FromMilliseconds(Motion ? 150 : 0);
+            ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Shade(on ? "Fg" : "Off"), time)); pen.BeginAnimation(Pen.ThicknessProperty, new DoubleAnimation(on ? 2 : 1, time));
+        }
+        link.MouseEnter += (_, _) => Stress(true); link.MouseLeave += (_, _) => Stress(false);
+        return link;
+    }
+    // Starts from the value on screen, so a change of mind halfway does not jump.
+    static DoubleAnimationUsingKeyFrames Glide(double to, int ms, Action? end = null)
+    {
+        var glide = new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(to, TimeSpan.FromMilliseconds(ms), new KeySpline(.32, .72, 0, 1)) } };
+        if (end != null) glide.Completed += (_, _) => end();
+        return glide;
+    }
+    static void Fold(FrameworkElement part, bool open, bool moving)
+    {
+        double from = part.Visibility == Visibility.Visible ? part.ActualHeight : 0;
+        part.Tag = open; part.ClipToBounds = true;
+        void End()
+        {
+            if (part.Tag is not bool now || now != open) return;
+            part.BeginAnimation(HeightProperty, null); part.Height = double.NaN; part.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (!moving || !Motion) { End(); return; }
+        part.BeginAnimation(HeightProperty, null); part.Height = double.NaN; part.Visibility = Visibility.Visible;
+        part.Measure(new(((FrameworkElement)part.Parent).ActualWidth, double.PositiveInfinity)); double full = part.DesiredSize.Height;
+        part.Height = from; part.BeginAnimation(HeightProperty, Glide(open ? full : 0, 240, End));
     }
     static Button Styled(Button button, string? style, Action action)
     {
@@ -101,7 +134,31 @@ partial class MainWindow
         var box = new ComboBox { ItemsSource = items, SelectedIndex = Math.Clamp(index, 0, items.Length - 1), Width = width };
         System.Windows.Automation.AutomationProperties.SetName(box, name);
         box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) { change(box.SelectedIndex); Save(); } };
+        bool ready = false;
+        box.Loaded += (_, _) =>
+        {
+            if (ready || box.Template.FindName("PART_Popup", box) is not Popup popup || box.Template.FindName("Chevron", box) is not Path chevron) return;
+            ready = true; var turn = new RotateTransform(); chevron.RenderTransform = turn;
+            void Turn(double angle) { if (Motion) turn.BeginAnimation(RotateTransform.AngleProperty, Glide(angle, 220)); else turn.Angle = angle; }
+            popup.Opened += (_, _) => { Turn(180); if (Motion) Unroll(box, (FrameworkElement)popup.Child); };
+            popup.Closed += (_, _) => Turn(0);
+        };
         return box;
+    }
+    // The list unrolls from its field, upwards when Windows had to place it above.
+    static void Unroll(ComboBox box, FrameworkElement sheet)
+    {
+        var size = sheet.RenderSize; bool above = sheet.PointToScreen(new()).Y < box.PointToScreen(new()).Y;
+        var shown = new ScaleTransform(1, 0, 0, above ? size.Height : 0); var clip = new RectangleGeometry(new(size), 14, 14) { Transform = shown };
+        sheet.Clip = clip; shown.BeginAnimation(ScaleTransform.ScaleYProperty, Glide(1, 240, () => { if (sheet.Clip == clip) sheet.Clip = null; }));
+    }
+    StackPanel Slide(string name, double value, double least, double most, double step, Func<double, string> show, Action<double> change)
+    {
+        var slider = new Slider { Minimum = least, Maximum = most, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step * 5, Value = value, Width = 172 };
+        var shown = LabelOf(show(value)); shown.Width = 46; shown.Margin = new(14, 0, 0, 0); shown.TextAlignment = TextAlignment.Right; shown.VerticalAlignment = VerticalAlignment.Center;
+        System.Windows.Automation.AutomationProperties.SetName(slider, name); System.Windows.Automation.AutomationProperties.SetItemStatus(slider, shown.Text);
+        slider.ValueChanged += (_, e) => { shown.Text = show(e.NewValue); System.Windows.Automation.AutomationProperties.SetItemStatus(slider, shown.Text); change(e.NewValue); Save(); };
+        return new() { Orientation = Orientation.Horizontal, Children = { slider, shown } };
     }
     void Check(string name, bool value, Action<bool> change, string? hint = null)
     {
@@ -130,6 +187,9 @@ partial class MainWindow
         static IEnumerable<string> Texts(DependencyObject item) => LogicalTreeHelper.GetChildren(item).OfType<DependencyObject>().SelectMany(Texts).Prepend((item as TextBlock)?.Text ?? "");
         var shown = Texts(list).ToHashSet();
         if (Model.All.FirstOrDefault(m => m.Installed && !shown.Contains(m.Name)) is { } lost) throw new Exception("Model not listed " + lost.Name);
+        // In the smallest window, a name stays on one line and the row stays short.
+        var narrow = ModelRow(Model.All[0], "en"); narrow.Measure(new(560, double.PositiveInfinity)); narrow.Arrange(new(narrow.DesiredSize)); narrow.UpdateLayout(); narrow.Measure(new(560, double.PositiveInfinity));
+        if (narrow.DesiredSize.Height is < 40 or > 130) throw new Exception("Narrow model row " + narrow.DesiredSize.Height);
     }
     string KeyName(string key) => key.Trim() switch { "Space" => T("Espace", "Space"), "Shift" => T("Maj", "Shift"), "Windows" => "Win", var other => other };
     WrapPanel Keys()
@@ -154,6 +214,7 @@ partial class MainWindow
         side.SetResourceReference(Border.BackgroundProperty, "Soft");
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Height = 36, Margin = new(14, 0, 0, 0), Children = { Logo.Icon(18, Logo.Small), new TextBlock { Text = "HandsFree", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(8, 0, 0, 1) } } };
         DockPanel.SetDock(brand, Dock.Top); DockPanel.SetDock(promise, Dock.Bottom);
+        promise.Children.Add(promiseText); promise.Children.Add(promiseLaw);
         side.Child = new DockPanel { Children = { brand, promise, new ScrollViewer { Content = menu, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false } } };
         DockPanel.SetDock(side, Dock.Left);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -164,7 +225,9 @@ partial class MainWindow
         }
         DockPanel.SetDock(buttons, Dock.Top); DockPanel.SetDock(footer, Dock.Bottom);
         scroll.Content = pages; scroll.Focusable = false;
-        frame.Children.Add(side); frame.Children.Add(new DockPanel { Children = { buttons, footer, scroll } });
+        transferDock.SetResourceReference(Border.BackgroundProperty, "Bg"); transferDock.SetResourceReference(Border.BorderBrushProperty, "Rule");
+        transferDock.RenderTransform = transferShift; transferDock.Child = new Grid { Children = { transferBar, transferLine } };
+        frame.Children.Add(side); frame.Children.Add(new Grid { ClipToBounds = true, Children = { new DockPanel { Children = { buttons, footer, scroll } }, transferDock } });
         Content = frame;
         scroll.SizeChanged += (_, _) => Center();
         StateChanged += (_, _) => Fit(); Fit();
@@ -174,7 +237,8 @@ partial class MainWindow
     void Center()
     {
         double extra = Math.Max(0, (scroll.ActualWidth - 1080) / 2);
-        pages.Margin = new(36 + extra, 0, 44 + extra, 12); footer.Margin = new(36 + extra, 0, 44 + extra, 14);
+        pages.Margin = new(36 + extra, 0, 44 + extra, 12); footer.Margin = new(36 + extra, 0, 44 + extra, held ? DockHeight + 7 : 14);
+        transferLine.Margin = new(36 + extra, 0, 44 + extra, 0); SayTransfer();
         if (hero != null) hero.Margin = new(-pages.Margin.Left, -6, -pages.Margin.Right, 8);
     }
     void Enlarge() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;

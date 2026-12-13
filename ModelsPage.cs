@@ -95,8 +95,8 @@ partial class MainWindow
         }
         else if (queue.FindIndex(q => q.Model == m) is >= 0 and var place)
         {
-            Note(place == 0 ? T("En cours", "Downloading") : T("En attente", "Waiting"));
-            Add(ButtonOf(place == 0 ? "Pause" : T("Retirer", "Remove"), () => Unqueue(m), true), place == 0 ? T("Mettre en pause", "Pause") : T("Retirer de la file", "Remove from the queue"));
+            if (place > 0) { Note(T("En attente", "Waiting")); Add(ButtonOf(T("Retirer", "Remove"), () => { queue.RemoveAll(q => q.Model == m); DrawTransfer(); Refresh(); }, true), T("Retirer de la file", "Remove from the queue")); }
+            else { Note(paused ? T("En pause", "Paused") : T("En cours", "Downloading")); Add(ButtonOf(paused ? T("Reprendre", "Resume") : "Pause", TogglePause, true), paused ? T("Reprendre", "Resume") : T("Mettre en pause", "Pause")); }
         }
         else if (m.PartialBytes > 0)
         {
@@ -124,8 +124,21 @@ partial class MainWindow
             At(grid, 2, LabelOf(Units(m.Size), 16, Dim)).VerticalAlignment = VerticalAlignment.Center;
         }
         At(grid, 3, ModelActions(m, lead));
+        if (!lead)
+        {
+            // In a small window the figures go under the name, which needs the room.
+            var figures = LabelOf((wrong == "" ? "" : wrong + ", ") + Units(m.Size), 16, Dim); figures.Margin = new(0, 0, 0, 2); figures.Visibility = Visibility.Collapsed; words.Children.Add(figures);
+            grid.SizeChanged += (_, e) =>
+            {
+                bool narrow = e.NewSize.Width < 680;
+                if (narrow == (figures.Visibility == Visibility.Visible)) return;
+                figures.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+                foreach (UIElement cell in grid.Children) if (Grid.GetColumn(cell) is 1 or 2) cell.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+                grid.ColumnDefinitions[1].Width = new(narrow ? 0 : 126); grid.ColumnDefinitions[2].Width = new(narrow ? 0 : 88); grid.ColumnDefinitions[3].MinWidth = narrow ? 0 : 190;
+            };
+        }
 
-        var details = new StackPanel { Margin = new(0, 6, 0, 4), Visibility = unfolded.Contains(m.Id) ? Visibility.Visible : Visibility.Collapsed };
+        var details = new StackPanel { Margin = new(0, 6, 0, 4) }; var fold = new Border { Child = details };
         string[] known = m.Languages.Select(Spoken.Short).Distinct().Select(c => Spoken.Name(c, o.English)).ToArray();
         details.Children.Add(LabelOf((known.Length == 1 ? T("Langue : ", "Language: ") : $"{known.Length} " + T("langues : ", "languages: ")) + string.Join(", ", known.Take(30)) + (known.Length > 30 ? "…" : ""), 15, Dim));
         // A dedicated card is at least five times faster than the integrated one of the reference laptop.
@@ -150,20 +163,21 @@ partial class MainWindow
             AutomationProperties.SetName(import, T("Importer le fichier de ", "Import the file of ") + m.Name); links.Children.Add(import);
         }
         details.Children.Add(links);
-        var arrow = IconOf(Arrow, 20, 1.8); arrow.RenderTransformOrigin = new(.5, .5);
+        var arrow = IconOf(Arrow, 20, 1.8); arrow.RenderTransformOrigin = new(.5, .5); var turn = new RotateTransform(); arrow.RenderTransform = turn;
         Button unfold = null!;
-        void Show(bool open)
+        void Show(bool open, bool moving)
         {
-            details.Visibility = open ? Visibility.Visible : Visibility.Collapsed; arrow.RenderTransform = new RotateTransform(open ? 180 : 0);
+            Fold(fold, open, moving);
+            if (moving && Motion) turn.BeginAnimation(RotateTransform.AngleProperty, Glide(open ? 180 : 0, 220)); else turn.Angle = open ? 180 : 0;
             AutomationProperties.SetName(unfold, (open ? T("Masquer les détails de ", "Hide details of ") : T("Détails de ", "Details of ")) + m.Name);
         }
-        unfold = Styled(new Button { Content = arrow, Width = 36, MinHeight = 36, Height = 36, Padding = new(0), Margin = new(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }, "Link", () =>
+        unfold = Styled(new Button { Content = arrow, Width = 36, MinHeight = 36, Height = 36, Padding = new(0), Margin = new(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }, "Icon", () =>
         {
             if (!unfolded.Remove(m.Id)) unfolded.Add(m.Id);
-            Show(unfolded.Contains(m.Id));
+            Show(unfolded.Contains(m.Id), true);
         });
-        Show(unfolded.Contains(m.Id)); At(grid, 4, unfold);
-        var row = Ruled(new StackPanel { Children = { grid, details } }, lead ? new(0, 10, 0, 14) : new(0, 8, 0, 8));
+        Show(unfolded.Contains(m.Id), false); At(grid, 4, unfold);
+        var row = Ruled(new StackPanel { Children = { grid, fold } }, lead ? new(0, 10, 0, 14) : new(0, 8, 0, 8));
         if (lead) row.BorderThickness = new(0);
         return row;
     }

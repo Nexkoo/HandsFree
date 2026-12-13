@@ -227,8 +227,8 @@ partial class MainWindow
             var transcription = pending;
             long ms = sw.ElapsedMilliseconds;
             if (pending.Length == 0) { Say(status.Text = T("Aucune voix détectée", "No speech detected")); return; }
-            await Desktop.Insert(target, o.TrailingSpace && o.Submit == 0 ? pending + " " : pending, o.Paste ? Insertion.Paste : o.TypeOnly ? Insertion.Type : Insertion.Fast, work!.Token);
-            pending = "";
+            await Desktop.Insert(target, o.TrailingSpace && o.Submit == 0 ? pending + " " : pending, o.Paste ? Insertion.Paste : o.TypeOnly ? Insertion.Type : Insertion.Fast, o.Duration, work!.Token);
+            pending = ""; lastText = transcription;
             // The text is already in the field. Nothing below may report the dictation as failed.
             bool extras = (o.Submit == 0 || Desktop.Submit(target, o.Submit == 2)) & (!o.CopyResult || Desktop.Copy(transcription));
             Say(T("Texte écrit", "Text entered")); tick.Visibility = Visibility.Visible;

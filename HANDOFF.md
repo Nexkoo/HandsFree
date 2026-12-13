@@ -1,6 +1,6 @@
 # Reprendre HandsFree
 
-**Point de départ — 1.6.0 sur Windows 11 x64.** L’interface suit la direction « Un seul trait » validée par le propriétaire : noir et blanc, un trait de 2,5 pixels, rouge réservé à l’écoute. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
+**Point de départ — 1.7.0 sur Windows 11 x64.** L’interface suit la direction « Un seul trait » validée par le propriétaire : noir et blanc, un trait de 2,5 pixels, rouge réservé à l’écoute. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
 
 ## Première session
 
@@ -84,16 +84,22 @@ $app = '.\.cache\release\HandsFree.exe'
 - Le test GPU suppose un pilote Vulkan compatible. Le dernier test nécessite le dossier local du modèle. Il vérifie l’import incomplet, la reconnaissance, le silence et un extrait répété. Le script de compilation le lance automatiquement quand le dossier est présent.
 - Pour rejouer la comparaison de tous les modèles installés, définir `$env:HF_COMPARE_TEST='1'` avant `--test-ui`, puis retirer cette variable de la session. `HF_BENCHMARK_TEST` déclenche le test matériel du modèle de test. Les deux opérations peuvent être longues.
 - Le test WPF crée des options de test et utilise un raccourci différent de celui de l’application normale. Il couvre aussi le découpage sur signal synthétique, les corrections et le calcul des erreurs. Il ne prouve pas la bonne capture du microphone ni l’insertion dans un éditeur externe.
-- `--test-ui` affiche aussi le temps de démarrage et la mémoire de la fenêtre, de 0,5 à 1 seconde et 135 Mio sur la machine de validation. Il contrôle la reprise d’un téléchargement coupé avec un serveur simulé.
+- `--test-ui` affiche aussi le temps de démarrage et la mémoire de la fenêtre, de 0,5 à 1 seconde et 135 Mio sur la machine de validation. Il contrôle la reprise d’un téléchargement coupé avec un serveur simulé, puis la pause, la reprise et l’annulation dans la file.
 - `--test-insertion` requiert un bureau déverrouillé et le focus dans sa fenêtre de test. Le bureau automatisé a déjà échoué à fournir ce focus. Ne pas contourner le contrôle de cible. Tester ensuite manuellement dans le Bloc-notes, un navigateur et un éditeur de code avec un texte non sensible.
 - Le cycle NSIS a été testé sur la 1.0.0. La mise à niveau et la désinstallation de la 1.2.0 restent à valider sur un profil propre. Le script [smoke.ps1](smoke.ps1) refuse une installation existante.
 
+## Publier une version
+
+L’application lit la dernière release de `Nexkoo/HandsFree` sans identifiant. Le dépôt doit donc être public, ou l’adresse dans [Updates.cs](Updates.cs) doit viser un dépôt public. Le tag suit la forme `v1.7.1` et l’installateur joint garde son nom, `HandsFree-1.7.1-x64-setup.exe`. GitHub calcule l’empreinte que l’application exige. Une release sans cet installateur est refusée. La confiance repose sur le compte GitHub, car l’installateur n’est pas signé.
+
+Le parcours complet a été essayé sur une copie isolée, de la 9.0.0 à la 9.0.1 avec un serveur local : fenêtre ouverte, application masquée et fichiers verrouillés. Il reste à le valider avec une vraie release.
+
 ## Risques à surveiller
 
-La découpe en temps réel a été validée sur des voix de synthèse. Vérifier au micro la parole sans pause, les fins de mots et la ponctuation aux jointures. Le mode d’écriture progressif colle la fin des textes longs : une application qui ignore Ctrl+V ne reçoit que le début. Une perte de focus pendant la frappe peut laisser un début de texte dans la cible, le texte complet restant récupérable.
+La découpe en temps réel a été validée sur des voix de synthèse. Vérifier au micro la parole sans pause, les fins de mots et la ponctuation aux jointures. Le mode d’écriture progressif colle la fin des textes longs : une application qui ignore Ctrl+V ne reçoit que le début. Une durée d’écriture longue allonge la frappe, jusqu’à 3 secondes. Une perte de focus ou Échap pendant la frappe peut laisser un début de texte dans la cible, le texte complet restant récupérable.
 
 Les flux binaires du worker n’acceptent qu’un échange à la fois. Ne pas lancer plusieurs appels simultanés sur une instance. Tester le retard d’un ancien résultat après annulation, la perte du processus GPU et le changement de cible. Des champs web différents peuvent avoir le même identifiant natif. Le collage facultatif ne garantit pas la restauration de tous les formats du presse-papiers.
 
 ## Prompt de reprise
 
-> Reprends HandsFree 1.6.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.
+> Reprends HandsFree 1.7.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.

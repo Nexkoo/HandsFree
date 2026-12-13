@@ -1,6 +1,6 @@
 # Feuille de route
 
-La 1.6.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.7.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
 ## 1.3.0 — Transcription progressive (implémentée et essayée au micro)
 
@@ -33,9 +33,13 @@ Configuration automatique, test du micro, téléchargements en arrière-plan, pr
 
 ## 1.6.0 — Refonte visuelle (implémentée)
 
-Direction « Un seul trait » d’après le logo du propriétaire, écrans réorganisés, page Modèles allégée et capsule retravaillée.
+Direction « Un seul trait » d’après le logo du propriétaire, écrans réorganisés, page Modèles allégée et capsule retravaillée. La 1.6.1 affine les animations, le bandeau de téléchargement et la durée d’écriture.
 
-## 1.7.0 — Traductions de l’interface (prochaine étape)
+## 1.7.0 — Mises à jour et menu de l’icône (implémentée)
+
+Recherche, téléchargement et installation des nouvelles versions, menu de la zone de notification redessiné. La publication des releases reste à décider.
+
+## 1.8.0 — Traductions de l’interface (prochaine étape)
 
 Viser les 30 langues d’interface de Handy, arabe et hébreu de droite à gauche compris, après la refonte des écrans pour ne pas traduire deux fois. Prévoir une relecture par des locuteurs natifs.
 

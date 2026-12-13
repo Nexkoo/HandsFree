@@ -46,12 +46,12 @@ partial class MainWindow : Window
         status.SetResourceReference(StyleProperty, "Status"); System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
         cancel.SetResourceReference(StyleProperty, "Quiet");
         cancel.Click += (_, _) => Cancel();
-        pause = TransferStrip();
         clearRecovery = ButtonOf(T("Effacer le texte récupéré", "Dismiss recovered text"), DismissRecovery, true);
         clearRecovery.Visibility = Visibility.Collapsed;
-        foreach (UIElement item in new UIElement[] { transferPanel, recovery, clearRecovery, status, cancel }) footer.Children.Add(item);
+        foreach (UIElement item in new UIElement[] { recovery, clearRecovery, status, cancel }) footer.Children.Add(item);
         ConfigureOverlay();
-        tray.DoubleClick += (_, _) => Restore();
+        tray.MouseUp += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Restore(); else if (e.Button == Forms.MouseButtons.Right) OpenTrayMenu(); };
+        tray.BalloonTipClicked += (_, _) => Restore();
         SourceInitialized += (_, _) =>
         {
             handle = new WindowInteropHelper(this).Handle;
@@ -59,7 +59,7 @@ partial class MainWindow : Window
             Bind();
         };
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); } };
-        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
+        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); leaving.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
         timer.Tick += Tick;
         Loaded += async (_, _) =>
         {
@@ -72,7 +72,7 @@ partial class MainWindow : Window
                 {
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
                     using (var self = Process.GetCurrentProcess()) Console.WriteLine($"Startup {(DateTime.Now - self.StartTime).TotalMilliseconds:0} ms · {self.WorkingSet64 >> 20} MiB");
-                    Capture.Check(); await CheckDownloads(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
+                    Capture.Check(); await CheckDownloads(); await CheckQueue(); Desktop.Check(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); CheckTrayMenu(); CheckUpdates(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
@@ -101,8 +101,10 @@ partial class MainWindow : Window
                 }
                 catch (Exception e) { Console.Error.WriteLine(e); exiting = true; Application.Current.Shutdown(1); }
             }
-            else if (page != SetupPage)
+            else
             {
+                _ = WatchUpdates();
+                if (page == SetupPage) return;
                 if (o.Benchmark != null && !o.Benchmark.Contains("MiB RAM")) o.Benchmark = null;
                 if (o.Configured && o.Benchmark == null && !hidden && !o.SkippedTest) await Benchmark();
                 else Prepare();
@@ -126,17 +128,17 @@ partial class MainWindow : Window
             var dest = Desktop.Current();
             if (dest.Window != hwnd) throw new InvalidOperationException("Focus");
             string many = string.Concat(Enumerable.Repeat(sample + " 😀 ", 60));
-            foreach (var (text, mode) in new[] { (sample, Insertion.Type), (sample, Insertion.Fast), (many, Insertion.Fast), (many, Insertion.Paste) })
+            foreach (var (text, mode, limit) in new[] { (sample, Insertion.Type, 400), (sample, Insertion.Fast, 400), (many, Insertion.Fast, 400), (many, Insertion.Fast, 1500), (many, Insertion.Paste, 400) })
             {
                 field.Clear(); var clock = Stopwatch.StartNew(); long done = 0;
                 void Watch(object? sender, TextChangedEventArgs e) { if (field.Text == text) done = clock.ElapsedMilliseconds; }
                 field.TextChanged += Watch;
-                await Desktop.Insert(dest, text, mode, default);
+                await Desktop.Insert(dest, text, mode, limit, default);
                 await Task.Delay(300);
                 field.TextChanged -= Watch;
-                Console.WriteLine($"Insertion {mode} {text.Length} chars {done} ms");
+                Console.WriteLine($"Insertion {mode} {text.Length} chars {done} ms, limit {limit} ms");
                 if (field.Text != text) throw new InvalidOperationException("Unicode " + mode);
-                if (mode == Insertion.Fast && done > 400) throw new InvalidOperationException("Insertion too slow");
+                if (mode == Insertion.Fast && done > limit) throw new InvalidOperationException("Insertion too slow");
             }
             Console.WriteLine("Unicode OK");
         }
@@ -195,21 +197,22 @@ partial class MainWindow : Window
     void Draw()
     {
         if (dark != DarkTheme) { dark = !dark; Paint(); }
-        pause.Content = "Pause"; System.Windows.Automation.AutomationProperties.SetName(transferBar, T("Progression du téléchargement", "Download progress"));
+        DrawTransfer();
         clearRecovery.Content = T("Effacer le texte récupéré", "Dismiss recovered text");
         System.Windows.Automation.AutomationProperties.SetName(recovery, T("Texte récupéré", "Recovered text"));
         System.Windows.Automation.AutomationProperties.SetName(shrink, T("Réduire", "Minimize")); System.Windows.Automation.AutomationProperties.SetName(shut, T("Fermer", "Close")); Fit();
         bool setup = page == SetupPage;
         menu.Children.Clear(); pages.Children.Clear(); into = pages; current = null;
         side.Width = setup ? 400 : 200; menu.Margin = setup ? new() : new(14, 14, 14, 0);
-        promise.Text = T("Tout reste sur ce PC", "Stays on this PC"); promise.Foreground = Dim; promise.Visibility = setup ? Visibility.Collapsed : Visibility.Visible;
+        promiseText.Text = T("Tout reste sur ce PC", "Stays on this PC"); promiseLaw.Text = T("RGPD", "GDPR"); promiseText.Foreground = promiseLaw.Foreground = Dim;
+        promise.ToolTip = T("Ta voix et tes textes ne quittent pas ce PC. Aucun compte, aucune télémétrie.", "Your voice and texts never leave this PC. No account, no telemetry."); promise.Visibility = setup ? Visibility.Collapsed : Visibility.Visible;
         // Page numbers are also used elsewhere, so the menu only changes their order.
         foreach (var (n, name, icon) in new[] {
-            (0, T("Accueil", "Home"), "M10 2a3 3 0 0 1 3 3v4a3 3 0 0 1 -6 0V5a3 3 0 0 1 3 -3ZM4 9.500a6 6 0 0 0 12 0M10 15.500V18"),
-            (1, T("Modèles", "Models"), "M10 2 17 6v8l-7 4-7-4V6ZM3 6l7 4 7-4M10 10v8"),
+            (0, T("Accueil", "Home"), MicIcon),
+            (1, T("Modèles", "Models"), ModelIcon),
             (4, T("Dictionnaire", "Dictionary"), "M4 16V4.500A2 2 0 0 1 6 2.500h10v15H6a1.750 1.750 0 0 1 0 -3.500h10"),
             (3, T("Historique", "History"), "M10 2.500a7.500 7.500 0 1 0 .01 0ZM10 5.500V10l3 2"),
-            (2, T("Réglages", "Settings"), "M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 0 .01 0ZM8 12a2 2 0 1 0 .01 0Z") })
+            (2, T("Réglages", "Settings"), SettingsIcon) })
         {
             if (setup) break;
             // The comparison is opened from the models.
@@ -219,10 +222,6 @@ partial class MainWindow : Window
             if (on) { current = item; System.Windows.Automation.AutomationProperties.SetItemStatus(item, T("page affichée", "current page")); }
             menu.Children.Add(item);
         }
-        tray.ContextMenuStrip?.Dispose();
-        tray.ContextMenuStrip = new();
-        tray.ContextMenuStrip.Items.Add(T("Ouvrir", "Open"), null, (_, _) => Restore());
-        tray.ContextMenuStrip.Items.Add(T("Quitter", "Quit"), null, (_, _) => Exit());
         if (page == SetupPage) { Setup(); return; }
         if (page == 0) Dashboard();
         else if (page == 1) ModelsPage();
@@ -269,9 +268,13 @@ partial class MainWindow : Window
         });
         Group(T("Sortie", "Output"), () =>
         {
-            Select(T("Écriture du texte", "Text entry"), [T("Progressive, 0,4 s max", "Progressive, 0.4 s max"), T("Collage direct", "Instant paste"), T("Frappe seule", "Typing only")], o.Paste ? 1 : o.TypeOnly ? 2 : 0, i => { o.Paste = i == 1; o.TypeOnly = i == 2; },
+            Select(T("Écriture du texte", "Text entry"), ["Progressive", T("Collage direct", "Instant paste"), T("Frappe seule", "Typing only")], o.Paste ? 1 : o.TypeOnly ? 2 : 0, i => { o.Paste = i == 1; o.TypeOnly = i == 2; Dispatcher.InvokeAsync(Draw); },
                 T("Les deux premiers choix utilisent brièvement le presse-papiers (Ctrl+V), seulement pour les textes longs en mode progressif. Choisis « Frappe seule » pour l’éviter, ou si l’application n’accepte pas Ctrl+V.",
                 "The first two briefly use the clipboard (Ctrl+V), only for long text in progressive mode. Choose Typing only to avoid it, or if the app does not accept Ctrl+V."));
+            string duration = T("Durée d’écriture maximale", "Maximum writing time");
+            if (!o.Paste && !o.TypeOnly)
+                Option(duration, T("Le texte entier apparaît dans ce délai. Plus court, il s’affiche d’un coup ; plus long, il défile.", "The whole text appears within this time. Shorter feels instant, longer lets you see it being written."),
+                    Slide(duration, o.Duration, Options.Shortest, Options.Longest, 100, ms => (ms / 1000).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo(o.English ? "en" : "fr")) + " s", ms => o.Duration = (int)ms));
             Select(T("Envoi automatique", "Send automatically"), [T("Désactivé", "Off"), T("Entrée", "Enter"), T("Ctrl + Entrée", "Ctrl + Enter")], o.Submit, i => { o.Submit = i; Dispatcher.InvokeAsync(Draw); },
                 o.Submit == 0 ? null : T("Le message part dès que le texte est écrit, sans relecture.", "The message is sent as soon as the text is written, without review."));
             Check(T("Ajouter une espace à la fin", "Add a trailing space"), o.TrailingSpace, b => o.TrailingSpace = b);
@@ -293,6 +296,7 @@ partial class MainWindow : Window
         });
         Group("Application", () =>
         {
+            UpdateSettings();
             StartupCheck();
             Check(T("Démarrer masqué", "Start hidden"), o.StartHidden, b => o.StartHidden = b);
             Check(T("Afficher l’icône près de l’horloge", "Show the icon near the clock"), !o.HideTray, b => { o.HideTray = !b; tray.Visible = b; },
@@ -302,7 +306,7 @@ partial class MainWindow : Window
         });
         Group(T("À propos", "About"), () =>
         {
-            Label($"HandsFree {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}, Nexko, " + T("licence MIT", "MIT license"));
+            Label($"HandsFree {Current}, Nexko, " + T("licence MIT", "MIT license"));
             Row(LinkOf(T("Code source sur GitHub", "Source code on GitHub"), () => Open("https://github.com/Nexkoo/HandsFree")),
                 LinkOf(T("Ouvrir le dossier des données", "Open the data folder"), () => Open(Model.Root)));
             Put(Hint(T("Merci à Handy (CJ Pais) pour le catalogue de modèles et transcribe.cpp, à whisper.cpp et ggml (Georgi Gerganov), Whisper.net, Silero VAD, Sherpa-ONNX, NAudio, aux polices Literata et Source Sans, et aux auteurs des modèles. HandsFree n’écrit aucun journal.",
