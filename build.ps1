@@ -1,0 +1,41 @@
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+New-Item .cache,dist -ItemType Directory -Force | Out-Null
+function Get-Asset($name,$url,$sha) {
+    $path = ".cache\$name"
+    if (!(Test-Path $path)) {
+        curl.exe -fsSL --retry 3 $url -o "$path.tmp"
+        if ($LASTEXITCODE) {throw $name}
+        Move-Item "$path.tmp" $path
+    }
+    if ((Get-FileHash $path).Hash -ne $sha) {throw "SHA-256: $name"}
+}
+Get-Asset tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21
+Get-Asset vad.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin 29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf
+Get-Asset jfk.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav 59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E
+Get-Asset nsis.zip https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip C7D27F780DDB6CFFB4730138CD1591E841F4B7EDB155856901CDF5F214394FA1
+if (!(Test-Path .cache\nsis-3.11\makensis.exe)) {Expand-Archive .cache\nsis.zip .cache}
+dotnet restore --packages .cache/packages --locked-mode
+if ($LASTEXITCODE) {throw 'Restore'}
+$release = "$PSScriptRoot\.cache\release"
+if (Test-Path $release) {
+    if ((Resolve-Path $release).Path -ne $release -or (Get-Item $release).LinkType) {throw $release}
+    Remove-Item -LiteralPath $release -Recurse -Force
+}
+dotnet publish --no-restore -c Release -o $release
+if ($LASTEXITCODE) {throw 'Publish'}
+$crt = Get-Item "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName -Descending | Select-Object -First 1
+if (!$crt) {throw 'Missing Visual C++ x64 CRT'}
+Copy-Item "$($crt.FullName)\*.dll" $release
+Copy-Item LICENSE,THIRD-PARTY.md $release
+Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | ForEach-Object {
+    'Delete "$INSTDIR\' + $_.FullName.Substring($release.Length+1) + '"'
+} | Set-Content .cache\remove.nsh -Encoding UTF8
+Get-ChildItem $release -Recurse -Directory | Sort-Object FullName -Descending | ForEach-Object {
+    'RMDir "$INSTDIR\' + $_.FullName.Substring($release.Length+1) + '"'
+} | Add-Content .cache\remove.nsh -Encoding UTF8
+& .cache\release\HandsFree.exe --test cpu | Out-Host
+if ($LASTEXITCODE) {throw 'Whisper CPU smoke test'}
+& .cache\nsis-3.11\makensis.exe /V2 /INPUTCHARSET UTF8 setup.nsi
+if ($LASTEXITCODE) {throw 'NSIS'}
+Get-FileHash dist\HandsFree-1.0.0-x64-setup.exe

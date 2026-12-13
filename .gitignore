@@ -1,0 +1,16 @@
+.cache/
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.bin
+*.wav
+*.log
+*.db*
+.env*
+*.pfx
+*.key
+*.pem
+*.exe
+*.dll
