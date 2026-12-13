@@ -11,7 +11,7 @@ using NAudio.Wave;
 using System.Text;
 using System.Runtime.InteropServices;
 
-record Result(string Text, long Ms, string Backend, long Memory, long? Dedicated);
+record Result(string Text, long Ms, string Backend, long Memory, long? Dedicated, string? Language = null);
 
 sealed class Engine : IDisposable
 {
@@ -26,6 +26,7 @@ sealed class Engine : IDisposable
             Parakeet.Check(args[1]).GetAwaiter().GetResult();
             return 0;
         }
+        if (args.Length is 4 or 5 && args[0] == "--bench-live") return LiveBench.Run(args).GetAwaiter().GetResult();
         if (args.Length > 0 && args[0] == "--test")
         {
             using var engine = new Engine();
@@ -113,11 +114,12 @@ sealed class Engine : IDisposable
             while (true)
             {
                 var lang = input.ReadString();
+                var words = input.ReadString();
                 var bytes = input.ReadBytes(input.ReadInt32());
                 float[] pcm = new float[bytes.Length / 2];
                 for (int i = 0; i < pcm.Length; i++) pcm[i] = BitConverter.ToInt16(bytes, i * 2) / 32768f;
                 var clock = Stopwatch.StartNew();
-                var text = new StringBuilder();
+                var text = new StringBuilder(); string? spoken = null;
                 var regions = vad.DetectSpeech(pcm).ToArray();
                 if (regions.Length > 0)
                 {
@@ -126,16 +128,18 @@ sealed class Engine : IDisposable
                     if (parakeet != null) text.Append(Parakeet.Decode(parakeet, pcm, start, end));
                     else
                     {
-                        using var stt = factory!.CreateBuilder().WithNoContext().WithLanguage(lang)
+                        var builder = factory!.CreateBuilder().WithNoContext().WithLanguage(lang);
+                        if (words.Length > 0) builder.WithPrompt(words);
+                        using var stt = builder
                             .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 8))
-                            .WithSegmentEventHandler(part => text.Append(part.Text)).Build();
+                            .WithSegmentEventHandler(part => { text.Append(part.Text); spoken ??= part.Language; }).Build();
                         stt.Process(pcm[start..end]);
                     }
                     clock.Stop();
                     if (gpu) dedicated ??= DedicatedBytes();
                 }
                 output.Write(JsonSerializer.Serialize(new Result(text.ToString().Trim(), clock.ElapsedMilliseconds,
-                    parakeet != null ? "Parakeet Ultra CPU" : RuntimeOptions.LoadedLibrary.ToString()!, Environment.WorkingSet, dedicated)));
+                    parakeet != null ? "Parakeet Ultra CPU" : RuntimeOptions.LoadedLibrary.ToString()!, Environment.WorkingSet, dedicated, spoken)));
                 output.Flush();
             }
         }
@@ -167,9 +171,18 @@ sealed class Engine : IDisposable
                 ArgumentList = { "--worker", path, (gpu ? Device : -1).ToString() }
             })!;
             key = path + "|" + (gpu ? Device : -1);
+            Yield(yielding);
         }
     }
-    public async Task<Result> Run(string path, bool gpu, string lang, byte[] pcm, CancellationToken cancel)
+    bool yielding;
+    // Keep the PC responsive while the user is still speaking.
+    public void Yield(bool on)
+    {
+        yielding = on;
+        try { if (child != null) child.PriorityClass = on ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal; }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+    }
+    public async Task<Result> Run(string path, bool gpu, string lang, byte[] pcm, CancellationToken cancel, string words = "")
     {
         cancel.ThrowIfCancellationRequested();
         Prepare(path, gpu);
@@ -182,7 +195,7 @@ sealed class Engine : IDisposable
             return await Task.Run(() =>
         {
             var writer = new BinaryWriter(active.StandardInput.BaseStream);
-            writer.Write(lang); writer.Write(pcm.Length); writer.Write(pcm); writer.Flush();
+            writer.Write(lang); writer.Write(words); writer.Write(pcm.Length); writer.Write(pcm); writer.Flush();
             return JsonSerializer.Deserialize<Result>(new BinaryReader(active.StandardOutput.BaseStream).ReadString())!;
         });
         }
@@ -194,10 +207,10 @@ sealed class Engine : IDisposable
             throw;
         }
     }
-    public static byte[] Sample(string name = "jfk.wav")
+    public static byte[] Sample(string name = "jfk.wav", long limit = 960000)
     {
         using var wav = new WaveFileReader(Path.Combine(AppContext.BaseDirectory, name));
-        if (wav.Length is < 32000 or > 960000 || wav.WaveFormat.Encoding != WaveFormatEncoding.Pcm) throw new InvalidDataException("WAV PCM · 1–30 s");
+        if (wav.Length < 32000 || wav.Length > limit || wav.WaveFormat.Encoding != WaveFormatEncoding.Pcm) throw new InvalidDataException("WAV PCM · 1–30 s");
         if (wav.WaveFormat.SampleRate != 16000 || wav.WaveFormat.Channels != 1 || wav.WaveFormat.BitsPerSample != 16) throw new InvalidDataException();
         using var data = new MemoryStream(); wav.CopyTo(data); return data.ToArray();
     }

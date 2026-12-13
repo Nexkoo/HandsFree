@@ -8,7 +8,7 @@
     <SelfContained>true</SelfContained>
     <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
     <Nullable>enable</Nullable>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Company>Nexko</Company>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

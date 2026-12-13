@@ -2,6 +2,17 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.3.0
+
+- Option « Transcrire pendant que je parle », désactivée par défaut. Segments coupés aux pauses, attente réduite après le relâchement, insertion finale unique.
+- Texte affiché dans la capsule, masquée dans les captures et les partages d’écran. La capsule ne prend plus le focus au clic.
+- Parakeet Ultra recommandé sans carte graphique adaptée. Tester Parakeet ne modifie plus les réglages GPU de Whisper.
+- Découpe audio adaptée au bruit ambiant. Une coupe demande une pause de 300 ms ou, à défaut, le moment le plus calme.
+- Un échec GPU ne désactive plus durablement l’accélération. Les corrections s’appliquent aussi au texte récupéré après une coupure du micro.
+- Dictionnaire : saisir seulement le mot attendu. Recherche par prononciation, sigles épelés compris, et indice fourni à Whisper. Le remplacement exact reste possible.
+- Écriture progressive en 0,4 seconde au maximum visé : début tapé, suite collée pour les textes longs. Modes « Collage direct » et « Frappe seule » au choix.
+- Banc `--bench-live` pour comparer l’attente, le premier texte, la mémoire et le taux d’erreur.
+
 ## 1.2.0
 
 - Dictionnaire personnel avec aperçu, remplacement littéral et priorité à l’expression la plus longue.

@@ -15,28 +15,63 @@ partial class MainWindow
     static bool Motion => SystemParameters.ClientAreaAnimation;
     void ConfigureOverlay()
     {
-        var panel = new DockPanel { Margin = new(18, 0, 10, 0) };
+        var panel = new DockPanel { Margin = new(18, 0, 10, 0), Height = 54 };
         DockPanel.SetDock(dismiss, Dock.Right);
         dismiss.Click += (_, _) => Cancel();
         panel.Children.Add(dismiss);
         for (int i = 0; i < 22; i++) wave.Children.Add(new Border { Background = Mint, Width = 3, Height = 3, CornerRadius = new(2), Margin = new(1, 0, 1, 0) });
         panel.Children.Add(wave); panel.Children.Add(bubble);
-        overlay.Content = new Border { Background = Ink, CornerRadius = new(27), Child = panel };
+        caption.Inlines.Add(settled); caption.Inlines.Add(draft);
+        overlay.Content = new Border { Background = Ink, CornerRadius = new(27), Child = new StackPanel { Children = { panel, caption } } };
+        // Clicking the overlay must not take the focus away from the target field.
+        overlay.SourceInitialized += (_, _) => Desktop.NeverActivate(new System.Windows.Interop.WindowInteropHelper(overlay).Handle);
         fadeTimer.Tick += (_, _) =>
         {
             fadeTimer.Stop();
-            if (!Motion) { overlay.Hide(); return; }
+            if (!Motion) { overlay.Hide(); ShowText("", ""); return; }
             var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150));
-            fade.Completed += (_, _) => { if (!busy) overlay.Hide(); };
+            fade.Completed += (_, _) => { if (!busy) { overlay.Hide(); ShowText("", ""); } };
             overlay.BeginAnimation(OpacityProperty, fade);
         };
+    }
+    readonly TextBlock caption = new() { FontSize = 16, LineHeight = 22, Height = 66, TextWrapping = TextWrapping.Wrap, Margin = new(24, 0, 24, 0) };
+    readonly System.Windows.Documents.Run settled = new() { Foreground = Brushes.White }, draft = new() { Foreground = Mint };
+    static string End(string text, int keep)
+    {
+        if (text.Length <= keep) return text;
+        int space = text.IndexOf(' ', text.Length - keep);
+        return "… " + (space < 0 ? text[^keep..] : text[(space + 1)..]);
+    }
+    // Draft text may still change. Keep only the end so the newest words stay visible.
+    void ShowText(string text, string tail)
+    {
+        tail = End(tail, 150); text = End(text, Math.Max(0, 150 - tail.Length));
+        settled.Text = text + (text.Length > 0 && tail.Length > 0 ? " " : ""); draft.Text = tail;
+    }
+    void CheckOverlay()
+    {
+        ShowText("one two", "three");
+        if (settled.Text + draft.Text != "one two three") throw new Exception("Overlay text");
+        ShowText(new string('a', 400) + " end", string.Concat(Enumerable.Repeat("word ", 60)));
+        if (settled.Text.Length + draft.Text.Length > 160) throw new Exception("Overlay length");
+        (bool live, bool preview) = (o.Live, o.Preview);
+        o.Live = o.Preview = true;
+        ShowOverlay(); overlay.UpdateLayout();
+        if (overlay.IsActive || overlay.Height < 100) throw new Exception("Overlay focus or size");
+        if (!Desktop.HideFromCapture(new System.Windows.Interop.WindowInteropHelper(overlay).Handle, true)) throw new Exception("Overlay is visible to screen capture");
+        overlay.Hide(); (o.Live, o.Preview) = (live, preview); ShowText("", "");
     }
     void ShowOverlay()
     {
         fadeTimer.Stop();
+        bool text = o.Live && o.Preview;
+        overlay.Width = text ? 560 : 340; overlay.Height = text ? 132 : 54;
+        caption.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        ShowText("", text ? T("Le texte apparaîtra ici.", "Your text will appear here.") : "");
+        Desktop.HideFromCapture(new System.Windows.Interop.WindowInteropHelper(overlay).EnsureHandle(), text);
         var area = SystemParameters.WorkArea;
         overlay.Left = area.Left + (area.Width - overlay.Width) / 2;
-        overlay.Top = o.Position switch { 1 => area.Top + 32, 2 => area.Top + (area.Height - overlay.Height) / 2, _ => area.Bottom - 100 };
+        overlay.Top = o.Position switch { 1 => area.Top + 32, 2 => area.Top + (area.Height - overlay.Height) / 2, _ => area.Bottom - 46 - overlay.Height };
         dismiss.Visibility = wave.Visibility = Visibility.Visible;
         System.Windows.Automation.AutomationProperties.SetName(dismiss, T("Annuler la dictée", "Cancel dictation"));
         foreach (Border bar in wave.Children) bar.Height = 3;

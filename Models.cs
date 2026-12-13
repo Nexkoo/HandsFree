@@ -82,6 +82,8 @@ class Options
     public int Microphone { get; set; }
     public string? MicName { get; set; }
     public bool Sounds { get; set; }
+    public bool Live { get; set; }
+    public bool Preview { get; set; } = true;
     public int Position { get; set; }
     public bool FollowSystem { get; set; } = true;
     public bool SkippedTest { get; set; }
@@ -89,6 +91,7 @@ class Options
     public int Device { get; set; }
     public string? Adapter { get; set; }
     public bool Paste { get; set; }
+    public bool TypeOnly { get; set; }
     public bool Dark { get; set; }
     public bool History { get; set; }
     public bool English { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "fr";
@@ -112,6 +115,7 @@ class Options
             if (!json.Contains("\"Configured\"")) { o.Configured = true; o.FollowSystem = false; o.Benchmark = null; }
             o.Corrections ??= new();
             if (o.Corrections.Terms == null) o.Corrections.Terms = new();
+            o.Corrections.Words = (o.Corrections.Words ?? new()).Where(w => !string.IsNullOrWhiteSpace(w) && w.Length <= 100).ToList();
             foreach (var pair in o.Corrections.Terms.ToArray())
                 if (string.IsNullOrWhiteSpace(pair.Key) || string.IsNullOrWhiteSpace(pair.Value) || pair.Key.Length > 100 || pair.Value.Length > 100) o.Corrections.Terms.Remove(pair.Key);
             if (o.ModelIndex < 0 || o.ModelIndex >= Model.All.Length || !Model.All[o.ModelIndex].Installed) { o.ModelIndex = 0; o.Benchmark = null; }
@@ -145,5 +149,5 @@ record Hardware(string Name, long Vram, long Ram)
         }
         return best;
     }
-    public int Recommend(bool gpu) => gpu && Ram >= 16 && Vram >= 8 ? 2 : gpu && Ram >= 8 && Vram >= 4 ? 3 : Ram >= 8 && Environment.ProcessorCount >= 4 ? 1 : 0;
+    public int Recommend(bool gpu) => gpu && Ram >= 16 && Vram >= 8 ? 2 : gpu && Ram >= 8 && Vram >= 4 ? 3 : Ram >= 8 && Environment.ProcessorCount >= 4 ? 4 : 0;
 }

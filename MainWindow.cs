@@ -75,7 +75,7 @@ partial class MainWindow : Window
                 busy = true;
                 try
                 {
-                    Capture.Check(); Corrections.Check(); Measurement.Check();
+                    Capture.Check(); await LiveBench.Check(); CheckOverlay(); Corrections.Check(); Measurement.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
@@ -127,9 +127,19 @@ partial class MainWindow : Window
             const string sample = "Écrire en français · English";
             var dest = Desktop.Current();
             if (dest.Window != hwnd) throw new InvalidOperationException("Focus");
-            await Desktop.Insert(dest, sample, false, default);
-            await Task.Delay(300);
-            if (field.Text != sample) throw new InvalidOperationException("Unicode");
+            string many = string.Concat(Enumerable.Repeat(sample + " 😀 ", 60));
+            foreach (var (text, mode) in new[] { (sample, Insertion.Type), (sample, Insertion.Fast), (many, Insertion.Fast), (many, Insertion.Paste) })
+            {
+                field.Clear(); var clock = Stopwatch.StartNew(); long done = 0;
+                void Watch(object? sender, TextChangedEventArgs e) { if (field.Text == text) done = clock.ElapsedMilliseconds; }
+                field.TextChanged += Watch;
+                await Desktop.Insert(dest, text, mode, default);
+                await Task.Delay(300);
+                field.TextChanged -= Watch;
+                Console.WriteLine($"Insertion {mode} {text.Length} chars {done} ms");
+                if (field.Text != text) throw new InvalidOperationException("Unicode " + mode);
+                if (mode == Insertion.Fast && done > 400) throw new InvalidOperationException("Insertion too slow");
+            }
             Console.WriteLine("Unicode OK");
         }
         finally { probe.Close(); }
@@ -274,7 +284,7 @@ partial class MainWindow : Window
             LanguageSelectors();
             Select("Mode", [T("Maintenir", "Hold"), T("Basculer", "Toggle")], o.Mode, i => o.Mode = i);
             if (Active.IsParakeet) Label(T("Parakeet Ultra utilise le CPU.", "Parakeet Ultra runs on CPU."));
-            else Select(T("Calcul", "Compute"), ["Auto", "CPU", "GPU · Vulkan"], o.Backend, i => { o.Backend = i; Prepare(); });
+            else Select(T("Calcul", "Compute"), ["Auto", "CPU", "GPU · Vulkan"], o.Backend, i => { o.Backend = i; gpuDown = false; Prepare(); });
             Select(T("Mémoire", "Memory"), [T("Libérer après usage", "Unload after use"), "Auto · 5 min", T("Garder en mémoire", "Keep loaded")], o.Memory, i => { o.Memory = i; Prepare(); });
             MicSelector();
             var shortcut = new TextBox { Text = o.Shortcut, Background = CardColor, Foreground = dark ? Brushes.White : Ink, Width = 175, Padding = new(7) };
@@ -285,6 +295,16 @@ partial class MainWindow : Window
                 if (vk == 0) { Bind(); status.Text = T("Combinaison indisponible", "Shortcut unavailable"); return; }
                 o.Shortcut = shortcut.Text; Bind(); Save();
             }));
+            Label(T("Temps réel", "Real time"), 19);
+            Check(T("Transcrire pendant que je parle", "Transcribe while I speak"), o.Live, b => { o.Live = b; Dispatcher.InvokeAsync(Draw); });
+            pages.Children.Add(LabelOf(T("Réduit l’attente après les dictées de plus de 8 secondes environ. Sollicite davantage le processeur ou la carte graphique.",
+                "Shortens the wait after dictations longer than about 8 seconds. Uses more CPU or GPU power."), 14, Muted));
+            if (o.Live)
+            {
+                Check(T("Afficher le texte dans la capsule", "Show the text in the overlay"), o.Preview, b => o.Preview = b);
+                pages.Children.Add(LabelOf(T("La capsule est alors masquée dans les captures et les partages d’écran. Le champ reçoit toujours le texte une seule fois, à la fin.",
+                    "The overlay is then hidden from screenshots and screen sharing. The field still receives the text once, at the end."), 14, Muted));
+            }
             Label(T("Apparence et sons", "Appearance and sounds"), 19);
             Select(T("Thème", "Theme"), [T("Système", "System"), T("Clair", "Light"), T("Sombre", "Dark")], o.FollowSystem ? 0 : o.Dark ? 2 : 1, i =>
             {
@@ -292,7 +312,9 @@ partial class MainWindow : Window
             });
             Select(T("Position de la capsule", "Overlay position"), [T("Bas", "Bottom"), T("Haut", "Top"), T("Centre", "Center")], o.Position, i => o.Position = i);
             Check(T("Sons de début et de fin", "Start and stop sounds"), o.Sounds, b => o.Sounds = b);
-            Check(T("Collage Ctrl+V via le presse-papiers", "Paste via clipboard (Ctrl+V)"), o.Paste, b => o.Paste = b);
+            Select(T("Écriture du texte", "Text entry"), [T("Progressive · 0,4 s max", "Progressive · 0.4 s max"), T("Collage direct", "Instant paste"), T("Frappe seule", "Typing only")], o.Paste ? 1 : o.TypeOnly ? 2 : 0, i => { o.Paste = i == 1; o.TypeOnly = i == 2; });
+            pages.Children.Add(LabelOf(T("Les deux premiers choix utilisent brièvement le presse-papiers (Ctrl+V), seulement pour les textes longs en mode progressif. Choisis « Frappe seule » pour l’éviter, ou si l’application n’accepte pas Ctrl+V.",
+                "The first two briefly use the clipboard (Ctrl+V), only for long text in progressive mode. Choose Typing only to avoid it, or if the app does not accept Ctrl+V."), 14, Muted));
             Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, b =>
             {
                 using var key = Registry.CurrentUser.CreateSubKey(Startup);
@@ -316,7 +338,7 @@ partial class MainWindow : Window
     static string[] History() => File.Exists(Options.Journal) ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(Options.Journal)) ?? [] : [];
     void Choose(int i)
     {
-        engine.Dispose(); o.ModelIndex = i; o.Benchmark = null; Save(); Draw(); status.Text = Active.ToString();
+        engine.Dispose(); gpuDown = false; o.ModelIndex = i; o.Benchmark = null; Save(); Draw(); status.Text = Active.ToString();
         Dispatcher.InvokeAsync(async () => await Benchmark());
     }
 }

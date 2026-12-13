@@ -1,8 +1,8 @@
 # Feuille de route
 
-La base livrée est la [1.2.0](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.3.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
-## 1.3.0 — Transcription progressive
+## 1.3.0 — Transcription progressive (implémentée, essais au micro à terminer)
 
 **Objectif utilisateur.** Voir le texte se former dans une capsule pendant la dictée et réduire l’attente après le relâchement. Le champ cible reçoit une seule insertion finale.
 
@@ -22,6 +22,10 @@ La base livrée est la [1.2.0](CHANGELOG.md). Les sections suivantes décrivent 
 - [ ] Le débit reste maîtrisé sur CPU avec un moteur artificiellement ralenti. Tester Whisper CPU et Vulkan ainsi que Parakeet CPU et le repli après erreur. Signaler les configurations indisponibles.
 - [ ] Comparer la latence finale et le taux d’erreur à la version précédente sur les mêmes extraits. Documenter toute régression et vérifier les modes maintien et bascule en session interactive.
 - [ ] Compiler le paquet 1.3.0, vérifier l’installation et la mise à niveau sur un profil de test, mettre à jour les deux README et le journal.
+
+## Parakeet Ultra sur GPU
+
+Sherpa-ONNX reste sur CPU. La piste à évaluer est [parakeet.cpp](https://github.com/mudler/parakeet.cpp) (MIT), qui publie une bibliothèque Windows Vulkan avec une API C et une conversion GGUF de Parakeet Ultra (CC BY 4.0). Mesurer la vitesse, la VRAM et le taux d’erreur face au CPU. Vérifier ensuite la cohabitation avec le GGML de Whisper dans le worker, la licence et la taille de l’installateur. Garder le repli CPU actuel.
 
 ## 1.4.0 — Reformulation locale facultative
 

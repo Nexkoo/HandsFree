@@ -3,6 +3,9 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 
+// Fast types the beginning, then pastes what is left so the whole text appears within 400 ms.
+enum Insertion { Fast, Paste, Type }
+
 static class Desktop
 {
     [DllImport("user32")] public static extern nint GetForegroundWindow();
@@ -11,6 +14,11 @@ static class Desktop
     [DllImport("user32")] public static extern bool UnregisterHotKey(nint window, int id);
     [DllImport("user32")] static extern uint SendInput(int count, Input[] inputs, int size);
     [DllImport("user32")] static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern nint GetStyle(nint window, int index);
+    [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] static extern nint SetStyle(nint window, int index, nint value);
+    [DllImport("user32")] static extern bool SetWindowDisplayAffinity(nint window, uint affinity);
+    public static void NeverActivate(nint window) => SetStyle(window, -20, GetStyle(window, -20) | 0x08000000);
+    public static bool HideFromCapture(nint window, bool hide) => SetWindowDisplayAffinity(window, hide ? 0x11u : 0);
     [StructLayout(LayoutKind.Explicit, Size = 40)]
     struct Input
     {
@@ -52,36 +60,55 @@ static class Desktop
         if (target.Window == 0 || Current() != target || SendInput(keys.Length, keys, 40) != keys.Length)
             throw new InvalidOperationException("Insertion / focus");
     }
-    public static async Task Insert(Target target, string text, bool paste, CancellationToken cancel)
+    public static async Task Insert(Target target, string text, Insertion mode, CancellationToken cancel)
     {
         for (int i = 0; i < 100 && new[] { 16, 17, 18, 91, 92 }.Any(Down); i++) await Task.Delay(20);
         cancel.ThrowIfCancellationRequested();
         if (new[] { 16, 17, 18, 91, 92 }.Any(Down) || Current() != target) throw new InvalidOperationException("Focus");
-        if (!paste)
+        void Type(string part) => Send(target, part.SelectMany(c => new[] { new Input { type = 1, scan = c, flags = 4 }, new Input { type = 1, scan = c, flags = 6 } }).ToArray());
+        if (mode == Insertion.Type) { Type(text); return; }
+        // Apps handle typed characters one by one, so only a short part can be typed in time.
+        const int Typed = 60;
+        int head = mode == Insertion.Paste ? 0 : text.Length <= Typed * 2 ? text.Length : text.LastIndexOf(' ', Typed) + 1;
+        if (head == text.Length) { await TypeOver(text); return; }
+        async Task TypeOver(string part)
         {
-            Send(target, text.SelectMany(c => new[] { new Input { type = 1, scan = c, flags = 4 }, new Input { type = 1, scan = c, flags = 6 } }).ToArray());
-            return;
+            var clock = Stopwatch.StartNew();
+            for (int sent = 0; sent < part.Length;)
+            {
+                int next = Math.Clamp((int)(part.Length * (clock.ElapsedMilliseconds + 20) / 220), sent + 1, part.Length);
+                if (next < part.Length && char.IsLowSurrogate(part[next])) next++;
+                Type(part[sent..next]); sent = next;
+                if (sent < part.Length) await Task.Delay(10);
+            }
         }
         uint initial = GetClipboardSequenceNumber();
         var source = Clipboard.GetDataObject();
         var previous = new DataObject();
         var formats = source?.GetFormats(false) ?? [];
-        foreach (var format in formats)
+        try
         {
-            var value = source!.GetData(format, false) ?? throw new InvalidOperationException("Clipboard · " + format);
-            previous.SetData(format, value, false);
+            foreach (var format in formats)
+            {
+                var value = source!.GetData(format, false) ?? throw new InvalidOperationException("Clipboard · " + format);
+                previous.SetData(format, value, false);
+            }
         }
+        // Content that cannot be restored must not be lost. Typing is slower but safe.
+        catch (Exception) when (mode == Insertion.Fast) { Type(text); return; }
         var data = new DataObject();
-        data.SetText(text);
+        data.SetText(text[head..]);
         data.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
         data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]));
         if (GetClipboardSequenceNumber() != initial) throw new InvalidOperationException("Clipboard");
+        if (head > 0) await TypeOver(text[..head]);
         Clipboard.SetDataObject(data, false);
         uint stamp = GetClipboardSequenceNumber();
         try
         {
             Send(target, [new() { type = 1, key = 17 }, new() { type = 1, key = 86 }, new() { type = 1, key = 86, flags = 2 }, new() { type = 1, key = 17, flags = 2 }]);
-            await Task.Delay(450);
+            // The app reads the clipboard only after the typed part. Restoring too early would paste the old content.
+            await Task.Delay(head > 0 ? 900 : 450);
         }
         finally
         {

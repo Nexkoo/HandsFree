@@ -1,6 +1,6 @@
 # Reprendre HandsFree
 
-**Point de départ — 1.2.0 sur Windows 11 x64.** La prochaine étape proposée est la transcription progressive. Commencer par le [plan 1.3.0](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
+**Point de départ — 1.3.0 sur Windows 11 x64.** La transcription progressive est implémentée. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
 
 ## Première session
 
@@ -31,6 +31,23 @@ Ces sept essais ont obtenu 0 % d’erreur par mot sur cet extrait court. Il ne s
 
 La sonde CUDA de Sherpa-ONNX 1.13.8 a annoncé uniquement `CPUExecutionProvider` et un repli CPU. Garder Parakeet Ultra sur CPU pour cette distribution. Son import attend les quatre fichiers ONNX INT8 et de vocabulaire décrits dans le README. Les poids SafeTensors originaux ne sont pas directement chargeables.
 
+### Transcription en temps réel (1.3.0)
+
+Attente entre le relâchement et le texte final, hors insertion, sur un extrait français de 51 secondes en voix de synthèse rejoué en temps réel. Langue automatique, modèle préchauffé.
+
+| Modèle | Option désactivée | Temps réel et texte affiché | Erreur par mot |
+| --- | ---: | ---: | ---: |
+| Whisper Small, Vulkan | 749 ms | 180 ms | 0,7 % puis 0,7 % |
+| Whisper Turbo, Vulkan | 910 ms | 286 ms | 0,7 % puis 0,7 % |
+| Parakeet Ultra, CPU | 2 523 ms | 223 ms | 0,7 % puis 0,7 % |
+| Whisper Small, CPU | 7 095 ms | 1 736 ms | 0,7 % puis 0,7 % |
+
+Small sur CPU a été mesuré pendant d’autres calculs. Une dictée de 6 secondes ne gagne rien. Sans pause dans la parole, le gain est plus faible. Ces mesures ne remplacent pas des essais au micro.
+
+```powershell
+& $app --bench-live "$PWD\dist\models\ggml-small.bin" gpu extrait.wav reference.txt | Out-Host
+```
+
 ## Tests utiles
 
 Après `.\build.ps1`, lancer les commandes pertinentes depuis la racine. Dans PowerShell, le pipeline vers `Out-Host` permet d’attendre la fin de l’exécutable graphique. Vérifier `$LASTEXITCODE` après chaque appel.
@@ -50,12 +67,12 @@ $app = '.\.cache\release\HandsFree.exe'
 - `--test-insertion` requiert un bureau déverrouillé et le focus dans sa fenêtre de test. Le bureau automatisé a déjà échoué à fournir ce focus. Ne pas contourner le contrôle de cible. Tester ensuite manuellement dans le Bloc-notes, un navigateur et un éditeur de code avec un texte non sensible.
 - Le cycle NSIS a été testé sur la 1.0.0. La mise à niveau et la désinstallation de la 1.2.0 restent à valider sur un profil propre. Le script [smoke.ps1](smoke.ps1) refuse une installation existante.
 
-## Risques à traiter en 1.3.0
+## Risques à surveiller
 
-Le niveau sonore est déjà animé en direct. Le texte arrive seulement après l’arrêt. Les segments de deux minutes limitent la taille d’une inférence mais restent en RAM jusqu’à la fin de la capture. Une découpe plus courte sans gestion des frontières risque de répéter ou de perdre des mots.
+La découpe en temps réel a été validée sur des voix de synthèse. Vérifier au micro la parole sans pause, les fins de mots et la ponctuation aux jointures. Le mode d’écriture progressif colle la fin des textes longs : une application qui ignore Ctrl+V ne reçoit que le début. Une perte de focus pendant la frappe peut laisser un début de texte dans la cible, le texte complet restant récupérable.
 
 Les flux binaires du worker n’acceptent qu’un échange à la fois. Ne pas lancer plusieurs appels simultanés sur une instance. Tester le retard d’un ancien résultat après annulation, la perte du processus GPU et le changement de cible. Des champs web différents peuvent avoir le même identifiant natif. Le collage facultatif ne garantit pas la restauration de tous les formats du presse-papiers.
 
 ## Prompt de reprise
 
-> Reprends HandsFree 1.2.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et la section 1.3.0 de ROADMAP.md, puis vérifie le code et Git. Propose un plan pour la transcription progressive locale. Décris la concurrence, les frontières de segments, l’annulation, le repli CPU et les mesures avant/après. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.
+> Reprends HandsFree 1.3.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.

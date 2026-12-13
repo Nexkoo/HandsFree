@@ -2,51 +2,136 @@ using NAudio.Wave;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-// Bound inference memory by splitting near pauses. Audio never goes to disk.
+// Bound inference memory by splitting at pauses. Audio never goes to disk.
+// The audio thread calls Add while the UI thread takes finished segments.
 sealed class Capture
 {
-    readonly List<byte[]> chunks = new();
+    const int Second = 32000, Pause = Second * 3 / 10, Margin = Second * 15 / 100;
+    readonly object gate = new();
+    readonly List<byte[]> ready = new();
     MemoryStream buffer = new();
+    int min = 120 * Second, max = 150 * Second, quiet, cut, floor = int.MaxValue, loudest;
     public volatile float Level;
+
+    // Whisper works on 30 s windows, so live segments stay just below.
+    public void Reset(bool live)
+    {
+        lock (gate)
+        {
+            Clear();
+            (min, max) = live ? (8 * Second, 28 * Second) : (120 * Second, 150 * Second);
+        }
+    }
     public void Add(ReadOnlySpan<byte> data)
     {
         int peak = 0;
         foreach (short value in MemoryMarshal.Cast<byte, short>(data)) peak = Math.Max(peak, Math.Abs((int)value));
         Level = Math.Min(1, MathF.Sqrt(peak / 16000f));
-        buffer.Write(data);
-        if (buffer.Length >= 32000 * 120 && (peak < 400 || buffer.Length >= 32000 * 150)) Flush();
+        lock (gate)
+        {
+            buffer.Write(data);
+            if (peak > 0) floor = Math.Min(floor, peak);
+            loudest = Math.Max(loudest, peak);
+            // Follow the background noise, but never treat speech close to the loudest level as a pause.
+            long limit = Math.Min(loudest / 4, Math.Max(400, floor * 2L));
+            quiet = peak <= limit ? quiet + data.Length : 0;
+            int end = (int)buffer.Length;
+            if (end >= min && quiet >= Pause) cut = end - Margin;
+            if (end >= max) ready.Add(Split(cut > 0 ? cut : Quietest()));
+        }
     }
-    void Flush()
+    // No pause was found. Cut in the quietest 100 ms, most likely between two words.
+    int Quietest()
     {
-        if (buffer.Length > 0) chunks.Add(buffer.ToArray());
-        Array.Clear(buffer.GetBuffer()); buffer.Dispose(); buffer = new();
+        var samples = MemoryMarshal.Cast<byte, short>(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        int best = samples.Length; double lowest = double.MaxValue;
+        for (int pos = min / sizeof(short); pos + 1600 <= samples.Length; pos += 800)
+        {
+            double energy = 0;
+            foreach (short value in samples.Slice(pos, 1600)) energy += (double)value * value;
+            if (energy <= lowest) { lowest = energy; best = pos + 800; }
+        }
+        return best * 2;
     }
+    byte[] Split(int length)
+    {
+        var all = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+        var part = all[..length].ToArray();
+        var next = new MemoryStream(); next.Write(all[length..]);
+        all.Clear(); buffer.Dispose(); buffer = next;
+        cut = quiet = loudest = 0; floor = int.MaxValue;
+        return part;
+    }
+    // While the engine is busy nobody calls this, so the segment grows up to the next pauses.
+    public byte[]? Take()
+    {
+        lock (gate)
+        {
+            if (ready.Count == 0) return cut > 0 ? Split(cut) : null;
+            var part = ready[0]; ready.RemoveAt(0); return part;
+        }
+    }
+    public void Return(byte[] part) { lock (gate) ready.Insert(0, part); }
+    public byte[]? Tail(int longerThan) { lock (gate) return buffer.Length > longerThan ? buffer.ToArray() : null; }
     public List<byte[]> Finish()
     {
-        Flush();
-        if (chunks.Count > 1 && chunks[^1].Length < 16000)
+        lock (gate)
         {
-            var previous = chunks[^2]; var tail = chunks[^1];
-            chunks[^2] = [.. previous, .. tail]; chunks.RemoveAt(chunks.Count - 1);
-            Array.Clear(previous); Array.Clear(tail);
+            if (buffer.Length > 0) ready.Add(Split((int)buffer.Length));
+            if (ready.Count > 1 && ready[^1].Length < 16000)
+            {
+                var previous = ready[^2]; var tail = ready[^1];
+                ready[^2] = [.. previous, .. tail]; ready.RemoveAt(ready.Count - 1);
+                Array.Clear(previous); Array.Clear(tail);
+            }
+            return ready;
         }
-        return chunks;
     }
     public void Clear()
     {
-        foreach (var c in chunks) Array.Clear(c);
-        chunks.Clear(); Array.Clear(buffer.GetBuffer()); buffer = new(); Level = 0;
+        lock (gate)
+        {
+            foreach (var c in ready) Array.Clear(c);
+            ready.Clear(); Split((int)buffer.Length).AsSpan().Clear(); Level = 0;
+        }
     }
     public static void Check()
     {
+        static byte[] Tone(int ms, short level)
+        {
+            var samples = new short[ms * 16];
+            for (int i = 0; i < samples.Length; i++) samples[i] = i % 2 == 0 ? level : (short)-level;
+            return MemoryMarshal.AsBytes(samples.AsSpan()).ToArray();
+        }
+        static void Feed(Capture capture, int ms, short level)
+        {
+            for (int i = 0; i < ms; i += 50) capture.Add(Tone(50, level));
+        }
+        static void Expect(bool ok, string name) { if (!ok) throw new Exception("Capture · " + name); }
+
         var sample = new Capture();
-        byte[] sound = new byte[32000]; sound[1] = 100;
-        for (int i = 0; i < 120; i++) sample.Add(sound);
-        if (sample.Level <= 0) throw new Exception("Meter");
-        sample.Add(new byte[32000]); sample.Add(sound);
+        Feed(sample, 149000, 9000); Expect(sample.Level > 0, "meter");
+        Feed(sample, 2000, 9000);
         var parts = sample.Finish();
-        if (parts.Count != 2 || parts.Sum(x => x.Length) != 122 * 32000) throw new Exception("Audio split");
-        sample.Clear();
+        Expect(parts.Count == 2 && parts.Sum(x => x.Length) == 151 * Second, "long split");
+
+        sample.Reset(true);
+        Feed(sample, 7000, 9000); Feed(sample, 400, 0); Expect(sample.Take() == null, "too early");
+        Feed(sample, 1000, 9000); Feed(sample, 250, 0); Expect(sample.Take() == null, "short gap");
+        Feed(sample, 50, 0);
+        var part = sample.Take();
+        Expect(part?.Length == 8700 * 32 - Margin, "pause"); Expect(sample.Take() == null, "single take");
+        Expect(sample.Finish().Sum(x => x.Length) == Margin, "rest");
+
+        // A noisy room still has pauses, and steady speech is cut at its softest point.
+        sample.Reset(true);
+        Feed(sample, 9000, 9000); Feed(sample, 400, 900); Expect(sample.Take() != null, "noise");
+        sample.Reset(true);
+        Feed(sample, 20000, 9000); Feed(sample, 100, 3000); Feed(sample, 8000, 9000);
+        part = sample.Take();
+        Expect(part != null && Math.Abs(part.Length - 20050 * 32) <= 1600, "quietest");
+        sample.Return(part!); Expect(sample.Take() == part, "return");
+        sample.Clear(); Expect(sample.Finish().Count == 0, "clear");
     }
 }
 
