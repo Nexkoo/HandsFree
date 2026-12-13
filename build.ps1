@@ -36,6 +36,9 @@ Get-ChildItem $release -Recurse -Directory | Sort-Object FullName -Descending | 
 } | Add-Content .cache\remove.nsh -Encoding UTF8
 & .cache\release\HandsFree.exe --test cpu | Out-Host
 if ($LASTEXITCODE) {throw 'Whisper CPU smoke test'}
-& .cache\nsis-3.11\makensis.exe /V2 /INPUTCHARSET UTF8 setup.nsi
+$version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
+& .cache\release\HandsFree.exe --test-ui | Out-Host
+if ($LASTEXITCODE) {throw 'WPF'}
+& .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /INPUTCHARSET UTF8 setup.nsi
 if ($LASTEXITCODE) {throw 'NSIS'}
-Get-FileHash dist\HandsFree-1.0.0-x64-setup.exe
+Get-FileHash "dist\HandsFree-$version-x64-setup.exe"

@@ -1,4 +1,4 @@
-# HandsFree 1.0.0
+# HandsFree 1.0.1
 
 [Documentation française](README.fr.md) · Windows 11 x64 · MIT · Nexko
 
@@ -6,7 +6,7 @@ HandsFree turns speech into text at the cursor. It is an independent Windows app
 
 ## Install and dictate
 
-1. Run `dist/HandsFree-1.0.0-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
+1. Run `dist/HandsFree-1.0.1-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
 2. Open HandsFree from Start. Wait for the CPU and Vulkan tests to finish. They use a bundled speech sample, without listening to the microphone.
 3. Focus an editable field in a regular desktop app. Hold **Ctrl + Alt + Space**, speak, then release all keys. Keep the same field focused. **Esc** cancels while recording or processing.
 4. In Settings choose English, French or automatic speech recognition. Toggle mode uses the shortcut once to start and once to stop. Enter a shortcut such as `Ctrl+Shift+F9` and select **Set shortcut**.
@@ -29,7 +29,7 @@ Models can be downloaded on demand or imported as the matching [GGML binary](htt
 
 Audio stays in memory. The app does not send audio or text to a service. The optional history stores the latest 100 entries as plain text in `%LOCALAPPDATA%\HandsFree\history.json`. Turning history off stops new entries. Use Clear history to remove existing entries. This folder also holds config.json and downloaded models. Uninstall offers independent removal choices.
 
-Dictation stops after 15 minutes. A different foreground window blocks insertion and leaves the text in HandsFree for manual recovery. Fields within one window are not distinguished. Apps running as administrator or using custom editors may refuse simulated typing. Optional Ctrl+V mode temporarily uses the system clipboard. Other clipboard tools can observe it and complex clipboard formats may not restore. Avoid dictating secrets. Text sent to another application is subject to that application's data policies.
+Dictation stops after 15 minutes. A different foreground window blocks insertion and leaves the text in HandsFree for manual recovery. Native fields with separate Windows handles are checked too. Browser fields can share a handle. Recovered text remains in memory until dismissed or the app exits. Apps running as administrator or using custom editors may refuse simulated typing. Optional Ctrl+V mode temporarily uses the system clipboard. Other clipboard tools can observe it and complex clipboard formats may not restore. Avoid dictating secrets. Text sent to another application is subject to that application's data policies.
 
 ## Build and test
 

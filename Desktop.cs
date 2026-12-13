@@ -19,6 +19,20 @@ static class Desktop
         [FieldOffset(10)] public ushort scan;
         [FieldOffset(12)] public int flags;
     }
+    [DllImport("user32")] static extern bool GetGUIThreadInfo(uint thread, ref GuiInfo info);
+    [StructLayout(LayoutKind.Sequential)]
+    struct GuiInfo
+    {
+        public int size, flags;
+        public nint active, focus, capture, menu, move, caret;
+        public int left, top, right, bottom;
+    }
+    internal record struct Target(nint Window, nint Field);
+    internal static Target Current()
+    {
+        var info = new GuiInfo { size = Marshal.SizeOf<GuiInfo>() };
+        return GetGUIThreadInfo(0, ref info) ? new(info.active, info.focus) : new(GetForegroundWindow(), 0);
+    }
     public static bool Down(int key) => GetAsyncKeyState(key) < 0;
     public static int Bind(nint window, string shortcut)
     {
@@ -33,16 +47,16 @@ static class Desktop
         return 0;
     }
     public static bool Escape(nint window) => RegisterHotKey(window, 2, 0x4000, 27);
-    static void Send(nint target, Input[] keys)
+    static void Send(Target target, Input[] keys)
     {
-        if (target == 0 || GetForegroundWindow() != target || SendInput(keys.Length, keys, 40) != keys.Length)
+        if (target.Window == 0 || Current() != target || SendInput(keys.Length, keys, 40) != keys.Length)
             throw new InvalidOperationException("Insertion / focus");
     }
-    public static async Task Insert(nint target, string text, bool paste, CancellationToken cancel)
+    public static async Task Insert(Target target, string text, bool paste, CancellationToken cancel)
     {
         for (int i = 0; i < 100 && new[] { 16, 17, 18, 91, 92 }.Any(Down); i++) await Task.Delay(20);
         cancel.ThrowIfCancellationRequested();
-        if (new[] { 16, 17, 18, 91, 92 }.Any(Down) || GetForegroundWindow() != target) throw new InvalidOperationException("Focus");
+        if (new[] { 16, 17, 18, 91, 92 }.Any(Down) || Current() != target) throw new InvalidOperationException("Focus");
         if (!paste)
         {
             Send(target, text.SelectMany(c => new[] { new Input { type = 1, scan = c, flags = 4 }, new Input { type = 1, scan = c, flags = 6 } }).ToArray());

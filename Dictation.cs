@@ -6,7 +6,7 @@ partial class MainWindow
     WaveInEvent? recording;
     CancellationTokenSource? work;
     DateTime started, hideAt, unloadAt = DateTime.MaxValue;
-    nint target;
+    Desktop.Target target;
     bool stopping, discard;
     readonly Button cancel = new() { HorizontalAlignment = HorizontalAlignment.Right, Padding = new(10, 4, 10, 4), Visibility = Visibility.Collapsed };
 
@@ -100,10 +100,10 @@ partial class MainWindow
     }
     void Start()
     {
-        target = Desktop.GetForegroundWindow();
-        if (target == handle) { status.Text = T("Sélectionne un champ dans une autre application.", "Focus another app first."); return; }
+        target = Desktop.Current();
+        if (target.Window == 0 || target.Window == handle) { status.Text = T("Sélectionne un champ dans une autre application.", "Focus another app first."); return; }
         Begin(T("Écoute…", "Listening…"));
-        recovery.Clear(); recovery.Visibility = Visibility.Collapsed;
+
         if (!Desktop.Escape(handle)) status.Text = T("Échap indisponible • bouton Annuler", "Esc unavailable • use Cancel");
         audio.SetLength(0); discard = stopping = false; started = DateTime.Now;
         try
@@ -123,7 +123,7 @@ partial class MainWindow
     {
         if (stopping) return;
         stopping = true;
-        recording?.StopRecording();
+        try { recording?.StopRecording(); } catch (Exception e) { _ = Complete(e); }
     }
     async Task Complete(Exception? failure)
     {
@@ -166,7 +166,7 @@ partial class MainWindow
                 Error(e); bubble.Text = T("Vérifie HandsFree", "Check HandsFree");
                 if (pending.Length > 0)
                 {
-                    recovery.Text = pending; recovery.Visibility = Visibility.Visible;
+                    recovery.Text = pending + (recovery.Text.Length == 0 ? "" : Environment.NewLine + recovery.Text); recovery.Visibility = clearRecovery.Visibility = Visibility.Visible;
                     status.Text = T("Insertion impossible. Copie le texte ci-dessus.", "Could not insert. Copy the text above.");
                 }
                 Restore();

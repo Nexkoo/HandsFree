@@ -13,10 +13,11 @@ function Invoke-Setup($file,$arguments) {
     $p=Start-Process -FilePath $file -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode) {throw "$file exited $($p.ExitCode)"}
 }
-$setup = "$PWD\dist\HandsFree-1.0.0-x64-setup.exe"
+$version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
+$setup = "$PWD\dist\HandsFree-$version-x64-setup.exe"
 Invoke-Setup $setup "/S /D=$target"
 try {
-    if (!(Test-Path $shortcut) -or (Get-ItemProperty $reg).DisplayVersion -ne '1.0.0') {throw 'Registration'}
+    if (!(Test-Path $shortcut) -or (Get-ItemProperty $reg).DisplayVersion -ne $version) {throw 'Registration'}
     Set-Content "$target\keep.txt" 'fixture'
     Invoke-Setup $setup "/S /D=$target"
     & "$target\HandsFree.exe" --test cpu | Out-Host

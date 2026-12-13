@@ -1,7 +1,7 @@
 Unicode true
 RequestExecutionLevel user
-Name "HandsFree 1.0.0"
-OutFile "dist\HandsFree-1.0.0-x64-setup.exe"
+Name "HandsFree ${VERSION}"
+OutFile "dist\HandsFree-${VERSION}-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\HandsFree"
 SetCompressor zlib
 !include MUI2.nsh
@@ -44,7 +44,7 @@ Section "HandsFree + Whisper Tiny"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\HandsFree.lnk" "$INSTDIR\HandsFree.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "HandsFree"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "Publisher" "Nexko"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\HandsFree.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

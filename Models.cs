@@ -80,7 +80,10 @@ class Options
         try
         {
             var o = JsonSerializer.Deserialize<Options>(File.ReadAllText(Config)) ?? new();
-            if (o.ModelIndex < 0 || o.ModelIndex >= Model.All.Length || !File.Exists(Model.All[o.ModelIndex].FileName)) o.ModelIndex = 0;
+            if (o.ModelIndex < 0 || o.ModelIndex >= Model.All.Length || !File.Exists(Model.All[o.ModelIndex].FileName)) { o.ModelIndex = 0; o.Benchmark = null; }
+            if (o.Memory is < 0 or > 2) o.Memory = 1;
+            if (o.Backend is < 0 or > 2) o.Backend = 0;
+            if (o.Mode is < 0 or > 1) o.Mode = 0;
             if (o.Language is < 0 or > 2) o.Language = 0;
             if (o.Microphone < 0) o.Microphone = 0;
             if (string.IsNullOrWhiteSpace(o.Shortcut)) o.Shortcut = "Ctrl+Alt+Space";

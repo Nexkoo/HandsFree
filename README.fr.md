@@ -1,10 +1,10 @@
-# HandsFree 1.0.0
+# HandsFree 1.0.1
 
 Dictée locale en français et en anglais pour Windows 11 x64. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et whisper.cpp via Whisper.net.
 
 ## Première utilisation
 
-1. Lancer `dist\HandsFree-1.0.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
+1. Lancer `dist\HandsFree-1.0.1-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
 2. Ouvrir HandsFree depuis le menu Démarrer. Le premier test compare le CPU et Vulkan sur un extrait vocal fourni. Il ne sollicite pas le micro.
 3. Placer le curseur dans le Bloc-notes. Maintenir **Ctrl + Alt + Espace**, parler, puis relâcher les touches. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
 4. Ouvrir Réglages pour changer de micro, imposer le français ou l’anglais, régler le thème ou choisir le mode bascule. En mode bascule, un appui lance la dictée et le suivant l’arrête. Pour changer le raccourci, saisir par exemple `Ctrl+Shift+F9` puis valider.
@@ -29,7 +29,7 @@ Le choix automatique du calcul compare deux exécutions à chaud, une sur CPU et
 
 L’audio reste en mémoire. La transcription fonctionne hors ligne. Seul un téléchargement de modèle demandé par l’utilisateur nécessite Internet. L’historique est désactivé par défaut. Activé, il conserve les 100 dernières dictées en clair dans `%LOCALAPPDATA%\HandsFree\history.json`. Le désactiver ne supprime pas les anciennes entrées. Le bouton **Effacer l’historique** les retire. Les préférences et les modèles téléchargés se trouvent dans le même dossier.
 
-La dictée s’arrête au bout de 15 minutes. Un changement de fenêtre bloque l’insertion et rend le texte récupérable dans HandsFree. Deux champs d’une même fenêtre ne sont pas distingués. Les applications lancées en administrateur peuvent refuser la saisie. Le collage facultatif par Ctrl+V utilise temporairement le presse-papiers Windows. Des gestionnaires tiers peuvent lire son contenu et la restauration des formats complexes peut échouer. La confidentialité du texte inséré dépend ensuite de l’application destinataire.
+La dictée s’arrête au bout de 15 minutes. Un changement de fenêtre bloque l’insertion et rend le texte récupérable dans HandsFree. Les champs ayant des identifiants Windows distincts sont également vérifiés. Plusieurs champs web peuvent partager le même identifiant. Le texte récupéré reste en mémoire jusqu’à son effacement manuel ou la fermeture du logiciel. Les applications lancées en administrateur peuvent refuser la saisie. Le collage facultatif par Ctrl+V utilise temporairement le presse-papiers Windows. Des gestionnaires tiers peuvent lire son contenu et la restauration des formats complexes peut échouer. La confidentialité du texte inséré dépend ensuite de l’application destinataire.
 
 Pour désinstaller, ouvrir **Paramètres Windows → Applications → Applications installées → HandsFree**. Les modèles téléchargés, les préférences et l’historique ont chacun une case de suppression indépendante.
 

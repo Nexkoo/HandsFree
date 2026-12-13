@@ -18,6 +18,7 @@ partial class MainWindow : Window
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(35) };
     readonly StackPanel pages = new(), menu = new();
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, FontSize = 14, Margin = new(22, 12, 22, 12) };
+    readonly Button clearRecovery;
     readonly TextBox recovery = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 100, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed };
     readonly TextBlock bubble = new() { Foreground = Brushes.White, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     readonly Window overlay = new() { WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false, Topmost = true, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize, Width = 340, Height = 54 };
@@ -32,7 +33,7 @@ partial class MainWindow : Window
     public static void Reopen() => PostMessage(FindWindow(null, "HandsFree · Nexko"), 0x8001, 0, 0);
     public MainWindow(bool hidden, bool test, bool insertion)
     {
-        o = test ? new Options() : Options.Load();
+        o = test ? new Options { Shortcut = "Ctrl+Shift+F23" } : Options.Load();
         Title = "HandsFree · Nexko"; Width = 850; Height = 640; MinWidth = 720; MinHeight = 530;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; FontFamily = new("Segoe UI"); FontSize = 15;
         Background = ColorOf("#F4F7F5"); Foreground = Ink;
@@ -41,7 +42,9 @@ partial class MainWindow : Window
         var side = new Border { Width = 205, Background = Ink, Padding = new(16, 26, 16, 12), Child = menu };
         DockPanel.SetDock(side, Dock.Left); root.Children.Add(side);
         cancel.Click += (_, _) => Cancel();
-        var bottom = new StackPanel { Background = Brushes.White, Children = { recovery, status, cancel } };
+        clearRecovery = ButtonOf(T("Effacer le texte récupéré", "Dismiss recovered text"), DismissRecovery);
+        clearRecovery.Visibility = Visibility.Collapsed;
+        var bottom = new StackPanel { Background = Brushes.White, Children = { recovery, clearRecovery, status, cancel } };
         DockPanel.SetDock(bottom, Dock.Bottom); root.Children.Add(bottom);
         pages.Margin = new(30, 22, 30, 30);
         root.Children.Add(new ScrollViewer { Content = pages, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -65,6 +68,7 @@ partial class MainWindow : Window
                 busy = true;
                 try
                 {
+                    if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
                     {
@@ -94,13 +98,16 @@ partial class MainWindow : Window
             field.Focus();
             await Task.Delay(150);
             const string sample = "Écrire en français · English";
-            await Desktop.Insert(new WindowInteropHelper(probe).Handle, sample, false, default);
+            var dest = Desktop.Current();
+            if (dest.Window != hwnd) throw new InvalidOperationException("Focus");
+            await Desktop.Insert(dest, sample, false, default);
             await Task.Delay(300);
             if (field.Text != sample) throw new InvalidOperationException("Unicode");
             Console.WriteLine("Unicode OK");
         }
         finally { probe.Close(); }
     }
+    void DismissRecovery() { recovery.Clear(); recovery.Visibility = clearRecovery.Visibility = Visibility.Collapsed; }
     void Restore() { Show(); WindowState = WindowState.Normal; Activate(); }
     void Exit() { exiting = true; Close(); }
     void Save()
@@ -164,7 +171,7 @@ partial class MainWindow : Window
         Background = o.Dark ? ColorOf("#101922") : ColorOf("#F4F7F5");
         menu.Children.Clear(); pages.Children.Clear();
         menu.Children.Add(LabelOf("◉  HandsFree", 22, Mint));
-        menu.Children.Add(LabelOf("NEXKO    /    1.0.0\n", 12, Brushes.LightGray));
+        menu.Children.Add(LabelOf($"NEXKO    /    {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}\n", 12, Brushes.LightGray));
         string[] names = [T("Dictée", "Dictation"), T("Modèles", "Models"), T("Réglages", "Settings"), T("Historique", "History")];
         for (int i = 0; i < names.Length; i++)
         {

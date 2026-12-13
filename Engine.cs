@@ -33,12 +33,12 @@ sealed class Engine : IDisposable
             return (args.Length > 2 ? result.Text.Length > 5 : result.Text.Contains("country", StringComparison.OrdinalIgnoreCase))
                 && Test(new byte[64000]).Text == "" ? 0 : 1;
         }
-        using var mutex = new Mutex(true, @"Local\Nexko.HandsFree", out bool first);
+        var test = args.SequenceEqual(["--test-ui"]) || args.SequenceEqual(["--test-insertion"]);
+        using var mutex = new Mutex(true, test ? null : @"Local\Nexko.HandsFree", out bool first);
         if (!first) { MainWindow.Reopen(); return 0; }
         var app = new System.Windows.Application();
-        var test = args.SequenceEqual(["--test-ui"]) || args.SequenceEqual(["--test-insertion"]);
         var window = new MainWindow(test || args.Contains("--tray"), test, args.Contains("--test-insertion") && test);
-        return app.Run(window);
+        var code = app.Run(window); GC.KeepAlive(mutex); return code;
     }
 
     public static int Worker(string path, bool gpu)
@@ -104,14 +104,24 @@ sealed class Engine : IDisposable
         }
         var active = child;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        limit.CancelAfter(TimeSpan.FromMinutes(5));
+        limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(300, pcm.Length / 32000d * 4)));
         using var stop = limit.Token.Register(() => { if (!active.HasExited) active.Kill(); });
-        return await Task.Run(() =>
+        try
+        {
+            return await Task.Run(() =>
         {
             var writer = new BinaryWriter(active.StandardInput.BaseStream);
             writer.Write(lang); writer.Write(pcm.Length); writer.Write(pcm); writer.Flush();
             return JsonSerializer.Deserialize<Result>(new BinaryReader(active.StandardOutput.BaseStream).ReadString())!;
         });
+        }
+        catch
+        {
+            Dispose();
+            cancel.ThrowIfCancellationRequested();
+            if (limit.IsCancellationRequested) throw new TimeoutException("Whisper");
+            throw;
+        }
     }
     public static byte[] Sample(string name = "jfk.wav")
     {
