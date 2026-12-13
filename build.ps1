@@ -41,4 +41,7 @@ $version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Vers
 if ($LASTEXITCODE) {throw 'WPF'}
 & .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /INPUTCHARSET UTF8 setup.nsi
 if ($LASTEXITCODE) {throw 'NSIS'}
+Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin' | Get-FileHash | ForEach-Object {
+    "$($_.Hash)  $($_.Path.Substring($PSScriptRoot.Length+6))"
+} | Set-Content dist\SHA256SUMS.txt -Encoding Ascii
 Get-FileHash "dist\HandsFree-$version-x64-setup.exe"

@@ -60,6 +60,14 @@ class Options
     public int Memory { get; set; } = 1;
     public int Backend { get; set; }
     public int Microphone { get; set; }
+    public string? MicName { get; set; }
+    public bool Sounds { get; set; }
+    public int Position { get; set; }
+    public bool FollowSystem { get; set; } = true;
+    public bool SkippedTest { get; set; }
+    public bool Configured { get; set; }
+    public int Device { get; set; }
+    public string? Adapter { get; set; }
     public bool Paste { get; set; }
     public bool Dark { get; set; }
     public bool History { get; set; }
@@ -79,11 +87,15 @@ class Options
         Directory.CreateDirectory(Model.Root);
         try
         {
-            var o = JsonSerializer.Deserialize<Options>(File.ReadAllText(Config)) ?? new();
+            var json = File.ReadAllText(Config);
+            var o = JsonSerializer.Deserialize<Options>(json) ?? new();
+            if (!json.Contains("\"Configured\"")) { o.Configured = true; o.FollowSystem = false; o.Benchmark = null; }
             if (o.ModelIndex < 0 || o.ModelIndex >= Model.All.Length || !File.Exists(Model.All[o.ModelIndex].FileName)) { o.ModelIndex = 0; o.Benchmark = null; }
             if (o.Memory is < 0 or > 2) o.Memory = 1;
             if (o.Backend is < 0 or > 2) o.Backend = 0;
             if (o.Mode is < 0 or > 1) o.Mode = 0;
+            if (o.Position is < 0 or > 2) o.Position = 0;
+            if (o.Device is < 0 or > 15) o.Device = 0;
             if (o.Language is < 0 or > 2) o.Language = 0;
             if (o.Microphone < 0) o.Microphone = 0;
             if (string.IsNullOrWhiteSpace(o.Shortcut)) o.Shortcut = "Ctrl+Alt+Space";
