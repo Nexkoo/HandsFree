@@ -1,6 +1,6 @@
 # Feuille de route
 
-La 1.4.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.5.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
 ## 1.3.0 — Transcription progressive (implémentée et essayée au micro)
 
@@ -27,13 +27,13 @@ La 1.4.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les section
 
 Catalogue au niveau de Handy, moteur transcribe.cpp sur CPU et Vulkan, une centaine de langues dictées, modèles en continu. Parakeet Ultra utilise désormais la carte graphique. Les anciens moteurs restent pour les fichiers déjà installés. Leur retrait demande l’accord du propriétaire.
 
-## 1.5.0 — Expérience et interface (prochaine étape)
+## 1.5.0 — Premier lancement et téléchargements (implémentée)
 
-Priorités données par le propriétaire : installation, configuration automatique, téléchargement des modèles, optimisation, direction artistique et réorganisation des écrans.
+Configuration automatique, test du micro, téléchargements en arrière-plan, première dictée plus rapide et fermeture de l’application par l’installateur. Le démarrage a été mesuré entre 0,5 et 1 seconde et n’a pas demandé de travail.
 
-- Télécharger un modèle sans bloquer la dictée ni l’interface, avec taille, vitesse et reprise visibles.
-- Au premier lancement, proposer directement le modèle conseillé pour la langue et le PC.
-- Mesurer le démarrage, la mémoire au repos et les dictées de plus de 5 minutes.
+## 1.6.0 — Refonte visuelle (prochaine étape)
+
+Nouvelle direction artistique, écrans réorganisés, page Modèles allégée et capsule retravaillée. Présenter des maquettes et attendre la validation du propriétaire avant de coder. Attendre aussi son logo.
 
 ## Ensuite — Traductions de l’interface
 

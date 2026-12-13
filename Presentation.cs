@@ -114,27 +114,58 @@ partial class MainWindow
         });
         return body;
     }
+    string[]? cards;
+    bool guessed;
     void Setup()
     {
-        status.Text = T("Configuration locale", "Local setup");
+        if (!guessed) { guessed = true; o.Speech = MainLanguage; }
         Label(T("Bienvenue dans HandsFree", "Welcome to HandsFree"), 29);
-        Label(T("La dictée reste sur cet ordinateur. Le premier test utilise un extrait fourni, sans activer ton micro.",
-            "Dictation stays on this PC. The first test uses a bundled recording without opening your microphone."));
-        Label(T("1   Langue et microphone", "1   Language and microphone"), 19);
-        LanguageSelectors();
+        Label(T("HandsFree est déjà réglé pour ce PC. Vérifie ces points, puis commence. Tout reste modifiable dans Réglages.",
+            "HandsFree is already set up for this PC. Check these points, then start. Everything can be changed in Settings."));
+        Select("Interface", ["Français", "English"], o.English ? 1 : 0, i => { o.English = i == 1; Dispatcher.InvokeAsync(Draw); });
+        var advice = new StackPanel();
+        string[] codes = [Spoken.Auto, .. Spoken.All.OrderBy(c => Spoken.Name(c, o.English), StringComparer.CurrentCulture)];
+        Select(T("Je parle surtout", "I mostly speak"), codes.Select(c => c == Spoken.Auto ? T("Plusieurs langues", "Several languages") : Spoken.Name(c, o.English)).ToArray(), Array.IndexOf(codes, o.Speech), i => { o.Speech = codes[i]; Advise(advice); });
         MicSelector();
-        Label(T("2   Ton raccourci", "2   Your shortcut"), 19);
-        Label(o.Shortcut + T("    ·    Maintiens pour parler. Échap pour annuler.", "    ·    Hold to speak. Esc to cancel."));
-        Label(T("3   Choix du modèle", "3   Choose a model"), 19);
-        Label(T("Tiny est déjà installé. Le test va comparer le processeur et les cartes graphiques disponibles.",
-            "Tiny is installed. The test will compare your CPU and available graphics cards."));
-        Row(ButtonOf(T("Tester et commencer", "Test and start"), async () =>
+        Label(T("Raccourci : ", "Shortcut: ") + o.Shortcut + T(". Maintiens pour parler, relâche pour écrire.", ". Hold to speak, release to write."));
+        StartupCheck();
+        pages.Children.Add(advice);
+        Advise(advice);
+        if (cards == null && !isTest) _ = Probe();
+    }
+    Task? probing;
+    Task Probe() => probing ??= Find();
+    async Task Find()
+    {
+        try { cards = await Engine.Adapters(default); }
+        catch (Exception) { cards = []; }
+        if (page == SetupPage) Draw();
+    }
+    void Advise(StackPanel advice)
+    {
+        advice.Children.Clear();
+        advice.Children.Add(LabelOf(T("Ton modèle de dictée", "Your dictation model"), 19));
+        if (cards == null) { advice.Children.Add(LabelOf(T("Analyse du PC…", "Checking this PC…"), 15, Muted)); return; }
+        var best = Suggested(MainLanguage);
+        var light = hw.Recommend(cards.Length > 0, MainLanguage, 800L << 20);
+        var body = new StackPanel();
+        body.Children.Add(LabelOf(T("CONSEILLÉ POUR CE PC", "BEST FOR THIS PC") + $"    /    {(cards.Length > 0 ? cards[0] : T("processeur", "CPU"))}    /    {hw.Ram} GiB RAM", 12, Highlight));
+        body.Children.Add(LabelOf(best.Name, 20));
+        body.Children.Add(LabelOf(T(best.French, best.English), 14));
+        var buttons = new WrapPanel();
+        void Begin(Model m)
         {
-            o.Configured = true; Save(); Navigate(0); await Benchmark();
-        }), ButtonOf(T("Commencer sans test", "Skip test"), () =>
-        {
-            o.Configured = true; o.SkippedTest = true; Save(); Navigate(0); Bind(); Prepare();
-        }, true));
+            o.Configured = o.SkippedTest = true; Save(); Navigate(0); Bind();
+            // The speed test that follows Choose also finds the right graphics card for later.
+            if (m.Installed) Choose(m); else { Prepare(); Download(m); }
+        }
+        buttons.Children.Add(ButtonOf(best.Installed ? T("Commencer", "Start") : T("Installer et commencer", "Install and start") + $"   ·   {best.Size}", () => Begin(best)));
+        if (light != best && light != Model.All[0]) buttons.Children.Add(ButtonOf(T("Plus léger : ", "Lighter: ") + light.Name + (light.Installed ? "" : $"   ·   {light.Size}"), () => Begin(light), true));
+        if (best != Model.All[0]) buttons.Children.Add(ButtonOf(T("Sans téléchargement", "No download"), () => Begin(Model.All[0]), true));
+        body.Children.Add(buttons);
+        advice.Children.Add(new Border { Child = body, Background = CardColor, BorderBrush = Highlight, BorderThickness = new(2), Padding = new(18, 10, 18, 10), CornerRadius = new(15), Margin = new(0, 5, 0, 6) });
+        if (!best.Installed) advice.Children.Add(LabelOf(T("Pendant le téléchargement, tu peux dicter avec Whisper Tiny, déjà installé mais moins précis. Le nouveau modèle prendra le relais tout seul.",
+            "During the download, you can dictate with Whisper Tiny, already installed but less accurate. The new model then takes over by itself."), 14, Muted));
     }
     void LanguageSelectors()
     {
@@ -172,8 +203,16 @@ partial class MainWindow
         var model = Card();
         model.Children.Add(LabelOf(T("MODÈLE ACTIF", "ACTIVE MODEL") + "    /    " + (UseGpu ? "VULKAN" : "CPU"), 12, Highlight));
         model.Children.Add(LabelOf(Active.ToString(), 20));
-        var choice = hw.Recommend(o.Gpu, MainLanguage);
-        if (choice.Name != Active.Name) model.Children.Add(LabelOf(T("Suggestion   ·   ", "Suggested   ·   ") + choice, 14, Muted));
+        var choice = Suggested(MainLanguage);
+        if (Active.Bytes > o.SizeLimit) model.Children.Add(LabelOf(T("Ce modèle est lent sur ce PC. Un modèle plus léger répondra plus vite.", "This model is slow on this PC. A lighter one will answer faster."), 14, Muted));
+        // A download left unfinished comes before a new suggestion.
+        var paused = Model.All.FirstOrDefault(m => m.PartialBytes > 0 && !m.Installed);
+        if (queue.Count == 0 && (paused ?? (choice != Active ? choice : null)) is { } next)
+        {
+            model.Children.Add(LabelOf((next == paused ? T("Téléchargement en pause   ·   ", "Paused download   ·   ") : next.Name == Active.Name ? T("Version plus rapide   ·   ", "Faster version   ·   ") : T("Conseillé pour ce PC   ·   ", "Best for this PC   ·   ")) + next, 14, Muted));
+            var go = ButtonOf(next == paused ? T("Reprendre", "Resume") + $"   ·   {100 * next.PartialBytes / next.Bytes} %" : next.Installed ? T("Activer", "Use") : T("Installer", "Install"), () => { if (next.Installed) Choose(next); else Download(next); });
+            go.HorizontalAlignment = HorizontalAlignment.Left; System.Windows.Automation.AutomationProperties.SetName(go, go.Content + " " + next.Name); model.Children.Add(go);
+        }
         var stats = Card();
         stats.Children.Add(LabelOf(o.Adapter ?? hw.Name, 19));
         stats.Children.Add(LabelOf($"{hw.Vram} GiB VRAM    /    {hw.Ram} GiB RAM    /    {Environment.ProcessorCount} " + T("processeurs logiques", "logical processors"), 14, Muted));

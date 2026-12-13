@@ -2,6 +2,16 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.5.0
+
+- Premier lancement simplifié : langue du système, carte graphique et modèle conseillé sont détectés. Un bouton installe le modèle et lance l’application.
+- Téléchargements en arrière-plan, l’un après l’autre, avec vitesse, temps restant, pause et reprise. La dictée reste disponible, puis le nouveau modèle prend le relais.
+- Reprise automatique après une coupure de connexion. Un téléchargement interrompu peut être repris ou supprimé, même après un redémarrage.
+- Test du micro avec niveau sonore et accès aux réglages Windows si aucun son n’arrive.
+- Première dictée sur carte graphique plus rapide d’environ une seconde après le chargement du modèle.
+- Un modèle conseillé trop lent sur le PC est signalé et un modèle plus léger est proposé. Le raccourci interrompt un test de vitesse pour laisser dicter.
+- L’installateur propose de fermer HandsFree pendant une mise à jour. Ce comportement s’applique à partir d’une version 1.5.0 déjà installée.
+
 ## 1.4.0
 
 - 75 modèles au catalogue, dont les 31 mis en avant par Handy : Cohere, Parakeet, Canary, Qwen3-ASR, Voxtral, Granite, SenseVoice, Fun-ASR, GigaAM, Nemotron, Moonshine, Whisper et d’autres.

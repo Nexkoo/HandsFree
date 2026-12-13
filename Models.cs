@@ -59,55 +59,71 @@ record Model
     public bool Installed => IsParakeet ? Parakeet.Files.All(f => File.Exists(Path.Combine(FileName, f.Name))) : File.Exists(FileName);
     public void Delete()
     {
-        if (!IsParakeet) { File.Delete(FileName); return; }
+        if (!IsParakeet) { File.Delete(FileName); File.Delete(Partial); return; }
         foreach (var file in Parakeet.Files) File.Delete(Path.Combine(FileName, file.Name));
         if (Directory.Exists(FileName) && !Directory.EnumerateFileSystemEntries(FileName).Any()) Directory.Delete(FileName);
     }
     public string FileName => !Old || IsParakeet ? Path.Combine(Folder, Id) : Id == "tiny" ? Path.Combine(AppContext.BaseDirectory, "tiny.bin") : Path.Combine(Folder, "ggml-" + Id + ".bin");
-    public string Size => Bytes >= 1L << 30 ? $"{Bytes / 1073741824d:0.0} GiB" : $"{Bytes >> 20} MiB";
+    public string Size => Amount(Bytes);
+    public static string Amount(long bytes) => bytes >= 1L << 30 ? $"{bytes / 1073741824d:0.0} GiB" : $"{bytes >> 20} MiB";
+    string Partial => FileName + ".part";
+    public long PartialBytes => !Old && File.Exists(Partial) ? new FileInfo(Partial).Length : 0;
     public override string ToString() => $"{Name}   ·   {Size}" + (CpuOnly ? "   ·   CPU" : "");
     public string Page => "https://huggingface.co/" + (Repository ?? (IsParakeet ? "leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8" : "ggerganov/whisper.cpp"));
-    public async Task Install(string? from, IProgress<int> progress, CancellationToken cancel)
+    public async Task Install(string? from, IProgress<(long Done, long Total)> progress, CancellationToken cancel)
     {
         Directory.CreateDirectory(Folder);
         if (IsParakeet) { await Parakeet.Install(FileName, from, progress, cancel); return; }
         using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         string url = Old ? $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{Id}.bin" : $"https://huggingface.co/{Repository}/resolve/{Revision}/{Id}";
-        await Transfer(client, FileName, from, url, Hash, progress.Report, cancel);
+        await Transfer(client, FileName, from, url, Hash, (done, total) => progress.Report((done, total)), cancel);
     }
-    internal static async Task Transfer(HttpClient client, string destination, string? from, string url, string hash, Action<int> report, CancellationToken cancel)
+    static readonly TimeSpan Stall = TimeSpan.FromSeconds(30);
+    internal static async Task Transfer(HttpClient client, string destination, string? from, string url, string hash, Action<long, long> report, CancellationToken cancel)
     {
+        // A dead connection would otherwise wait forever.
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        stall.CancelAfter(Stall);
         var temp = destination + (from == null ? ".part" : ".import");
         long offset = from == null && File.Exists(temp) ? new FileInfo(temp).Length : 0;
 
         client.DefaultRequestHeaders.Range = new RangeHeaderValue(offset, null);
-        using var response = from == null ? await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel) : null;
-        if (response?.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable) File.Delete(temp);
-        response?.EnsureSuccessStatusCode();
+        HttpResponseMessage? answer = null;
+        try { if (from == null) answer = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token); }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw new IOException("Timeout"); }
+        using var response = answer;
+        // Every byte is already there. The hash below decides whether they are the right ones.
+        bool complete = offset > 0 && response?.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable;
+        if (!complete) response?.EnsureSuccessStatusCode();
         if (response?.Content.Headers.ContentRange?.From != offset) offset = 0;
         try
         {
-            await using (var source = from == null ? await response!.Content.ReadAsStreamAsync(cancel) : File.OpenRead(from))
+            if (!complete)
             {
+                await using var source = from == null ? await response!.Content.ReadAsStreamAsync(cancel) : File.OpenRead(from);
                 long length = offset + (response?.Content.Headers.ContentLength ?? (source.CanSeek ? source.Length : 0));
                 var drive = new DriveInfo(Path.GetPathRoot(temp)!);
-                if (length - offset > drive.AvailableFreeSpace) throw new IOException("Disk full / Disque plein");
+                if (length - offset > drive.AvailableFreeSpace) throw new InvalidOperationException("Disk full / Disque plein");
                 await using var target = File.Open(temp, offset == 0 ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.None);
                 byte[] buffer = new byte[131072];
-                int n, last = -1;
-                while ((n = await source.ReadAsync(buffer, cancel)) > 0)
+                int n; long last = 0;
+                while ((n = await source.ReadAsync(buffer, stall.Token)) > 0)
                 {
+                    stall.CancelAfter(Stall);
                     await target.WriteAsync(buffer.AsMemory(0, n), cancel);
                     if (target.Position > 6000000000) throw new InvalidDataException();
-                    int percent = length > 0 ? (int)Math.Min(100, target.Position * 100 / length) : 0;
-                    if (percent != last) { report(percent); last = percent; }
+                    if (Environment.TickCount64 - last >= 250) { last = Environment.TickCount64; report(target.Position, length); }
                 }
+                // A connection that closes early must resume, not fail the check below.
+                if (target.Position < length) throw new IOException("Incomplete");
+                report(length, length);
             }
             string actual;
             await using (var data = File.OpenRead(temp)) actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(data, cancel));
             if (actual != hash) { File.Delete(temp); throw new InvalidDataException("SHA-256 · " + Path.GetFileName(destination)); }
-            cancel.ThrowIfCancellationRequested(); File.Move(temp, destination, true); report(100);
+            cancel.ThrowIfCancellationRequested(); File.Move(temp, destination, true);
         }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw new IOException("Timeout"); }
         finally { if (from != null) File.Delete(temp); }
     }
 }
@@ -135,6 +151,8 @@ class Options
     public bool Configured { get; set; }
     public int Device { get; set; }
     public string? Adapter { get; set; }
+    // Set when a featured model was too slow here, so that a smaller one is suggested instead.
+    public long SizeLimit { get; set; } = long.MaxValue;
     public bool Paste { get; set; }
     public bool TypeOnly { get; set; }
     public bool CopyResult { get; set; }
@@ -209,13 +227,14 @@ record Hardware(string Name, long Vram, long Ram)
         }
         return best;
     }
-    public Model Recommend(bool gpu, string language)
+    // `limit` keeps the choice below a size in bytes, for a faster download or a PC that was too slow.
+    public Model Recommend(bool gpu, string language, long limit = long.MaxValue)
     {
         // Integrated cards share the RAM and are usually not much faster than the reference laptop.
         bool strong = gpu && Vram >= 6;
         double speed = strong ? 2 : 6, room = strong ? Vram * 0.75 : Ram / 6d;
         if (Ram < 8 && !strong) return Model.All[0];
-        var fits = Model.All.Where(m => m.Featured && Spoken.Match(m, language) != null && m.Bytes / 1073741824d <= room).ToArray();
+        var fits = Model.All.Where(m => m.Featured && m.Bytes <= limit && Spoken.Match(m, language) != null && m.Bytes / 1073741824d <= room).ToArray();
         double Wrong(Model m) => m.Errors.TryGetValue(language, out double error) ? error : 100;
         return fits.Where(m => (gpu ? m.Gpu : m.Cpu) >= speed).OrderBy(Wrong).FirstOrDefault(m => Wrong(m) < 20)
             ?? fits.OrderBy(Wrong).ThenByDescending(m => m.Cpu).FirstOrDefault() ?? Model.All[0];

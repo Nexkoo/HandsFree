@@ -1,6 +1,6 @@
 # Reprendre HandsFree
 
-**Point de départ — 1.4.0 sur Windows 11 x64.** Le catalogue de 75 modèles et le moteur transcribe.cpp sont intégrés. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
+**Point de départ — 1.5.0 sur Windows 11 x64.** Le premier lancement est automatisé et les modèles se téléchargent en arrière-plan. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
 
 ## Première session
 
@@ -84,6 +84,7 @@ $app = '.\.cache\release\HandsFree.exe'
 - Le test GPU suppose un pilote Vulkan compatible. Le dernier test nécessite le dossier local du modèle. Il vérifie l’import incomplet, la reconnaissance, le silence et un extrait répété. Le script de compilation le lance automatiquement quand le dossier est présent.
 - Pour rejouer la comparaison de tous les modèles installés, définir `$env:HF_COMPARE_TEST='1'` avant `--test-ui`, puis retirer cette variable de la session. `HF_BENCHMARK_TEST` déclenche le test matériel du modèle de test. Les deux opérations peuvent être longues.
 - Le test WPF crée des options de test et utilise un raccourci différent de celui de l’application normale. Il couvre aussi le découpage sur signal synthétique, les corrections et le calcul des erreurs. Il ne prouve pas la bonne capture du microphone ni l’insertion dans un éditeur externe.
+- `--test-ui` affiche aussi le temps de démarrage et la mémoire de la fenêtre, de 0,5 à 1 seconde et 135 Mio sur la machine de validation. Il contrôle la reprise d’un téléchargement coupé avec un serveur simulé.
 - `--test-insertion` requiert un bureau déverrouillé et le focus dans sa fenêtre de test. Le bureau automatisé a déjà échoué à fournir ce focus. Ne pas contourner le contrôle de cible. Tester ensuite manuellement dans le Bloc-notes, un navigateur et un éditeur de code avec un texte non sensible.
 - Le cycle NSIS a été testé sur la 1.0.0. La mise à niveau et la désinstallation de la 1.2.0 restent à valider sur un profil propre. Le script [smoke.ps1](smoke.ps1) refuse une installation existante.
 
@@ -95,4 +96,4 @@ Les flux binaires du worker n’acceptent qu’un échange à la fois. Ne pas la
 
 ## Prompt de reprise
 
-> Reprends HandsFree 1.4.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.
+> Reprends HandsFree 1.5.0 en suivant CLAUDE.md et AGENTS.md. Lis HANDOFF.md, ARCHITECTURE.md et ROADMAP.md, puis vérifie le code et Git. Propose un plan pour l’étape suivante de la feuille de route. Préserve l’insertion finale unique et les données de l’utilisateur. Utilise ui-ux-pro-max pour WPF. Pour cette première étape, présente ton plan et attends ma validation avant de coder.

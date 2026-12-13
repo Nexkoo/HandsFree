@@ -1,4 +1,4 @@
-# HandsFree 1.4.0
+# HandsFree 1.5.0
 
 [Documentation française](README.fr.md) · Windows 11 x64 · MIT · Nexko
 
@@ -8,8 +8,8 @@ Developer documentation in French includes the [handoff](HANDOFF.md), [architect
 
 ## Install and dictate
 
-1. Run `dist/HandsFree-1.4.0-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
-2. Open HandsFree from Start. Select the language and microphone, then run or skip the hardware test. Upgrades keep your preferences and may repeat the benchmark. They use a bundled speech sample, without listening to the microphone.
+1. Run `dist/HandsFree-1.5.0-x64-setup.exe`. The local build is unsigned. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
+2. Open HandsFree from Start. On first launch, check the language and microphone, then select **Install and start**. The model suggested for the PC downloads in the background and then takes over. A lighter model and a start with **No download** are also offered. **Test the microphone** shows the level for three seconds and records nothing. Upgrades keep your preferences and may repeat the speed test on a bundled sample, without listening to the microphone.
 3. Focus an editable field in a regular desktop app. Hold **Ctrl + Alt + Space**, speak, then release all keys. Keep the same field focused. **Esc** cancels while recording or processing.
 4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle mode uses the shortcut once to start and once to stop. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set shortcut**. Ctrl, Alt or Windows is required, except for F1 to F24.
 5. Closing the window keeps the app in the system tray. Quit there before upgrading or uninstalling from Windows Settings → Apps → Installed apps.
@@ -52,7 +52,7 @@ Models marked **continuous text** write without splitting, about every 250 ms. T
 | Russian | GigaAM v3 E2E-RNN-T | 261 MiB |
 | Less common languages | Whisper Large v3 or Turbo | 1.6 or 0.8 GiB |
 
-**Download** fetches one file from Hugging Face, checks its SHA-256 and activates the model. Interrupted downloads can resume. **Import** accepts the same GGUF file. Voxtral models need a powerful graphics card with about 5 GiB of free memory.
+**Download** fetches one file from Hugging Face, checks its SHA-256 and activates the model, unless you chose another one meanwhile. Dictation stays available. The bottom of the window shows speed and remaining time. **Pause** keeps the received part. Lost connections retry by themselves, and **Resume** continues after a restart. **Import** accepts the same GGUF file. Voxtral models need a powerful graphics card with about 5 GiB of free memory.
 
 Models that cannot detect the language, such as Canary, use a quick pass of Whisper Tiny in automatic mode. Choosing the language avoids that step and its mistakes. If the active model does not know the chosen language, HandsFree says so and switches to automatic.
 
@@ -95,6 +95,7 @@ For interactive verification, run `.cache\release\HandsFree.exe --test-insertion
 - **Live.cs** transcribes segments one at a time during or after the recording. **LiveBench.cs** holds its checks and the real-time replay benchmark.
 - **Dictation.cs** handles global hotkey events, NAudio PCM capture at 16 kHz, cancellation, model selection and CPU fallback.
 - **Transcribe.cs** binds transcribe.cpp, which runs every catalog model. **Catalog.json** lists them and **Languages.cs** unifies language codes.
+- **Downloads.cs** runs the background download queue, with pause, resume and retries.
 - **ModelsPage.cs** searches and filters the catalog.
 - **Parakeet.cs** keeps the ONNX model of earlier versions working with Sherpa-ONNX. When the distribution folder contains the model, the build tests import, speech, silence and long audio.
 - **Engine.cs** isolates native inference in a child process. Anonymous pipes carry PCM and results. Silero trims leading and trailing silence before recognition.

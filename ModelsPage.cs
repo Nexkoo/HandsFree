@@ -6,6 +6,7 @@ partial class MainWindow
 {
     string search = "", spokenFilter = "";
     bool others;
+    StackPanel? modelList;
     // The language used for advice and published error rates.
     string MainLanguage => o.Speech is { } code && code != Spoken.Auto ? code : System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName is var local && Spoken.All.Contains(local) ? local : "en";
 
@@ -13,7 +14,7 @@ partial class MainWindow
     {
         pages.Children.Add(LabelOf(T("Téléchargement depuis Hugging Face, puis utilisation hors ligne. Chaque fichier est vérifié.",
             "Downloaded from Hugging Face, then used offline. Every file is verified."), 14, Muted));
-        var list = new StackPanel();
+        var list = modelList = new StackPanel();
         string caption = T("Rechercher un modèle ou une langue", "Search for a model or a language");
         pages.Children.Add(LabelOf(caption, 14));
         var box = Input(caption, search, 60);
@@ -25,6 +26,8 @@ partial class MainWindow
         RenderModels(list);
     }
 
+    // Before the first speed test, a card that answers is assumed to be faster than the processor.
+    Model Suggested(string language) => hw.Recommend(o.Gpu || (o.Benchmark == null && cards?.Length > 0), language, o.SizeLimit);
     Model[] Found()
     {
         string wanted = search.Trim();
@@ -37,7 +40,7 @@ partial class MainWindow
         list.Children.Clear();
         string typed = search.Trim();
         string language = spokenFilter != "" ? spokenFilter : (typed.Length > 2 ? Spoken.All.FirstOrDefault(c => Spoken.Name(c, o.English).StartsWith(typed, StringComparison.CurrentCultureIgnoreCase)) : null) ?? MainLanguage;
-        var best = hw.Recommend(o.Gpu, language);
+        var best = Suggested(language);
         var found = Found();
         double Wrong(Model m) => language == MainLanguage && spokenFilter == "" ? 0 : m.Errors.TryGetValue(language, out double error) ? error : 999;
         void Section(string title, IEnumerable<Model> models)
@@ -48,7 +51,7 @@ partial class MainWindow
             foreach (var m in items) list.Children.Add(ModelCard(m, language, m == best));
         }
         Section(T("Sur ce PC", "On this PC"), found.Where(m => m.Installed).OrderByDescending(m => m == Active));
-        var available = found.Where(m => !m.Installed).OrderByDescending(m => m == best).ThenBy(Wrong).ToArray();
+        var available = found.Where(m => !m.Installed).OrderByDescending(m => queue.Any(q => q.Model == m)).ThenByDescending(m => m == best).ThenBy(Wrong).ToArray();
         Section(T("Meilleurs modèles", "Best models"), available.Where(m => m.Featured));
         var rest = available.Where(m => !m.Featured).ToArray();
         if (rest.Length > 0)
@@ -85,13 +88,23 @@ partial class MainWindow
                     try { m.Delete(); Draw(); } catch (Exception e) { Error(e); }
             }, true);
         }
+        else if (queue.FindIndex(q => q.Model == m) is >= 0 and var place)
+        {
+            actions.Children.Add(LabelOf(place == 0 ? T("Téléchargement…   ", "Downloading…   ") : T("En attente   ", "Waiting   "), 15, Highlight));
+            Add(place == 0 ? "Pause" : T("Retirer", "Remove"), place == 0 ? T("Mettre en pause", "Pause") : T("Retirer de la file", "Remove from the queue"), () => Unqueue(m), true);
+        }
+        else if (m.PartialBytes > 0)
+        {
+            Add(T("Reprendre", "Resume") + $"   ·   {100 * m.PartialBytes / m.Bytes} %", T("Reprendre", "Resume"), () => Download(m));
+            Add(T("Supprimer", "Delete"), T("Supprimer le téléchargement de", "Delete the download of"), () => { try { m.Delete(); } catch (Exception e) { Error(e); } Refresh(); }, true);
+        }
         else
         {
-            Add(T("Télécharger", "Download"), T("Télécharger", "Download"), async () => await Install(m, null));
+            Add(T("Télécharger", "Download"), T("Télécharger", "Download"), () => Download(m));
             Add(T("Importer", "Import"), T("Importer le fichier de", "Import the file of"), async () =>
             {
                 var dialog = new OpenFileDialog { Filter = $"{m.Name} (*.gguf)|*.gguf", FileName = m.Id };
-                if (dialog.ShowDialog() == true) await Install(m, dialog.FileName);
+                if (dialog.ShowDialog() == true) await Import(m, dialog.FileName);
             }, true);
         }
         string text = T(m.French, m.English);

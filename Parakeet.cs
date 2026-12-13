@@ -11,7 +11,7 @@ static class Parakeet
         ("joiner.int8.onnx",6355277,"8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2"),
         ("tokens.txt",93939,"d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d")
     ];
-    public static async Task Install(string folder, string? source, IProgress<int> progress, CancellationToken cancel)
+    public static async Task Install(string folder, string? source, IProgress<(long Done, long Total)> progress, CancellationToken cancel)
     {
         if (source != null) foreach (var file in Files)
             {
@@ -31,10 +31,9 @@ static class Parakeet
                 verified = Convert.ToHexStringLower(await SHA256.HashDataAsync(saved, cancel)) == file.Hash;
             }
             if (!verified) await Model.Transfer(client, dest, source == null ? null : Path.Combine(source, file.Name), Source + file.Name, file.Hash,
-                p => progress.Report((int)((100 * done + file.Size * p) / total)), cancel);
+                (got, _) => progress.Report((done + got, total)), cancel);
             done += file.Size;
         }
-        progress.Report(100);
     }
 
     public static async Task Check(string source)
@@ -42,7 +41,7 @@ static class Parakeet
         var temp = Directory.CreateTempSubdirectory("HandsFree-");
         try
         {
-            var progress = new Progress<int>();
+            var progress = new Progress<(long, long)>();
             try
             {
                 await Install(temp.FullName, temp.FullName, progress, default);

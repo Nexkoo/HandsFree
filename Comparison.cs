@@ -138,7 +138,7 @@ partial class MainWindow
                         {
                             token.ThrowIfCancellationRequested();
                             status.Text = $"{name}   ·   {backend}   ·   " + (i == 0 ? T("Préchauffage", "Warm-up") : $"{i}/3");
-                            var result = await engine.Run(model.FileName, gpu, comparisonFile == null ? "en" : Spoken.Match(model, o.Speech!) == null ? Spoken.Auto : o.Speech!, sample, token);
+                            var result = await engine.Run(model.FileName, gpu, comparisonFile == null ? "en" : Spoken.Match(model, o.Speech!) == null ? Spoken.Auto : o.Speech!, sample, token, flow: Flow.Measure);
                             if (i > 0) trials.Add(result);
                         }
                         var median = trials.OrderBy(t => t.Ms).ElementAt(1);

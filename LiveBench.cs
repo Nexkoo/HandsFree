@@ -117,7 +117,7 @@ static class LiveBench
         {
             var pcm = Engine.Sample(Path.GetFullPath(file), 32000 * 3600);
             string words = Environment.GetEnvironmentVariable("HF_WORDS")?.Replace(",", "\n") ?? "";
-            var result = await engine.Run(args[1], gpu, args[3], pcm, default, words);
+            var result = await engine.Run(args[1], gpu, args[3], pcm, default, words, Flow.Measure);
             string name = Path.GetFileNameWithoutExtension(file);
             Console.WriteLine($"{name} {pcm.Length / 32000d:0.0} s   {result.Ms} ms   {result.Backend}   [{result.Language}]   RAM {result.Memory >> 20}   VRAM {result.Dedicated >> 20}   {Score(file, result.Text)}{result.Text}");
             if (model?.Streams != true) continue;

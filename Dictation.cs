@@ -12,7 +12,7 @@ partial class MainWindow
     CancellationTokenSource? work;
     DateTime started, unloadAt = DateTime.MaxValue;
     Desktop.Target target;
-    bool stopping, released;
+    bool stopping, released, testing, interruptTest;
     readonly Button cancel = new() { HorizontalAlignment = HorizontalAlignment.Right, Padding = new(10, 4, 10, 4), Visibility = Visibility.Collapsed };
 
     void Begin(string message)
@@ -34,13 +34,13 @@ partial class MainWindow
         if (overlay.IsVisible) EndOverlay();
         if (hotkey == 0) status.Text = T("Raccourci indisponible • Réglages", "Shortcut unavailable • Settings");
     }
-    async Task Install(Model m, string? path)
+    async Task Import(Model m, string path)
     {
         if (busy) return;
         Begin("…");
         try
         {
-            await m.Install(path, new Progress<int>(p => status.Text = m.Name + "   ·   " + p + " %"), work!.Token);
+            await m.Install(path, new Progress<(long Done, long Total)>(p => status.Text = m.Name + "   ·   " + (p.Total > 0 ? 100 * p.Done / p.Total : 0) + " %"), work!.Token);
             Choose(m);
         }
         catch (Exception e) { Error(e); }
@@ -50,6 +50,7 @@ partial class MainWindow
     {
         if (busy) return;
         Begin(T("Test local sur un extrait anglais…", "Testing with a local English sample…"));
+        testing = true; bool dictate = false;
         bool english = Spoken.Match(Active, "en") != null;
         try
         {
@@ -58,7 +59,7 @@ partial class MainWindow
             var sample = Engine.Sample();
             async Task<Result> Measure(bool gpu)
             {
-                Task<Result> Run() => engine.Run(Active.FileName, gpu, english ? "en" : Spoken.Auto, sample, token);
+                Task<Result> Run() => engine.Run(Active.FileName, gpu, english ? "en" : Spoken.Auto, sample, token, flow: Flow.Measure);
                 var result = await Run();
                 // The first run includes one-time preparation, which no longer matters on a very slow engine.
                 if (result.Ms < 15000) result = await Run();
@@ -91,12 +92,17 @@ partial class MainWindow
                 o.Device = best; o.Adapter = gpu == null ? null : cards[best];
                 o.Gpu = gpu != null && gpu.Ms < cpu.Ms;
             }
+            // The clip lasts eleven seconds. Waiting longer than this after each dictation is unpleasant.
+            bool slow = Math.Min(cpu.Ms, gpu?.Ms ?? long.MaxValue) > 3000;
+            if (slow && Active.Featured) o.SizeLimit = Active.Bytes - 1;
+            else if (!slow && Active.Bytes > o.SizeLimit) o.SizeLimit = long.MaxValue;
             string Info(Result? r) => r == null ? "—" : $"{r.Ms} ms · {r.Memory >> 20} MiB RAM" + (r.Dedicated is long v ? $" · {v >> 20} MiB VRAM" : "");
             o.Benchmark = $"CPU   {Info(cpu)}" + (Active.CpuOnly ? "" : $"\nVulkan   {Info(gpu)}");
-            Save(); Draw(); status.Text = T("Test terminé", "Test complete");
+            Save(); Refresh(); status.Text = T("Test terminé", "Test complete");
         }
-        catch (Exception e) { Error(e); }
-        finally { Finish(); Prepare(); }
+        catch (Exception e) { dictate = interruptTest; if (!dictate) Error(e); }
+        finally { testing = interruptTest = false; Finish(); Prepare(); }
+        if (dictate) Start();
     }
     void Prepare()
     {
@@ -110,12 +116,16 @@ partial class MainWindow
         if (message == 0x219 && w == 7) Dispatcher.InvokeAsync(RefreshMics);
         if (message == 0x1a && o.FollowSystem && !busy) Dispatcher.InvokeAsync(Draw);
         if (message == 0x8001) Restore();
+        // The installer asks before an update. A dictation in progress is never cut.
+        if (message == 0x8002 && !busy) Dispatcher.InvokeAsync(Exit);
         if (message != 0x312) return 0;
         handled = true;
         if (w == 2) Cancel();
         else if (w == 1)
         {
             if (!busy) { if (page == SetupPage) Restore(); else Start(); }
+            // Dictating matters more than a speed test, which can run again later.
+            else if (testing) { interruptTest = true; work?.Cancel(); }
             else if (recording != null && (o.Mode == 1 || (o.Mode == 2 && released))) Stop();
         }
         return 0;

@@ -156,6 +156,41 @@ partial class MainWindow
         {
             if (i <= microphones.Length) { o.Microphone = i; o.MicName = i == 0 ? null : microphones[i - 1]; }
         });
+        var level = new ProgressBar { Width = 180, Height = 8, Foreground = Accent, BorderThickness = new(0), Margin = new(8, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        System.Windows.Automation.AutomationProperties.SetName(level, T("Niveau du micro", "Microphone level"));
+        var heard = LabelOf("", 14, Muted);
+        var settings = ButtonOf(T("Ouvrir les réglages Windows du micro", "Open Windows microphone settings"), () => Open("ms-settings:privacy-microphone"), true);
+        settings.Visibility = Visibility.Collapsed;
+        Button test = null!;
+        test = ButtonOf(T("Tester le micro", "Test the microphone"), async () =>
+        {
+            test.IsEnabled = false; settings.Visibility = Visibility.Collapsed; level.Visibility = Visibility.Visible;
+            heard.Text = T("Parle maintenant…", "Speak now…");
+            double loudest = await Listen(value => level.Value = value);
+            heard.Text = loudest < 0.001 ? T("Aucun son. Vérifie le micro choisi et l’autorisation de Windows.", "No sound. Check the selected microphone and the Windows permission.")
+                : loudest < 0.03 ? T("Son très faible. Rapproche-toi ou choisis un autre micro.", "Very quiet. Move closer or choose another microphone.") : T("✓  Le micro fonctionne.", "✓  The microphone works.");
+            settings.Visibility = loudest < 0.001 ? Visibility.Visible : Visibility.Collapsed;
+            level.Visibility = Visibility.Collapsed; test.IsEnabled = true;
+        }, true);
+        Row(test, level, heard, settings);
+    }
+    // Only the level is kept, never the sound.
+    async Task<double> Listen(Action<double> show)
+    {
+        double loudest = 0;
+        try
+        {
+            using var mic = new WaveInEvent { DeviceNumber = MicIndex(), WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
+            mic.DataAvailable += (_, e) =>
+            {
+                int top = 0;
+                for (int i = 0; i + 1 < e.BytesRecorded; i += 2) top = Math.Max(top, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
+                Dispatcher.InvokeAsync(() => { loudest = Math.Max(loudest, top / 32768d); show(Math.Min(100, top / 131d)); });
+            };
+            mic.StartRecording(); await Task.Delay(3000); mic.StopRecording();
+        }
+        catch (Exception e) when (e is NAudio.MmException or IOException) { Error(e); }
+        return loudest;
     }
     void RefreshMics()
     {

@@ -1,4 +1,4 @@
-# Architecture de HandsFree 1.4.0
+# Architecture de HandsFree 1.5.0
 
 ## Du raccourci au champ de texte
 
@@ -62,6 +62,7 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 | [DictionaryPage.cs](DictionaryPage.cs) | Édition et aperçu local des mots et des substitutions |
 | [Vocabulary.cs](Vocabulary.cs) | Recherche des mots attendus par prononciation approchée |
 | [Comparison.cs](Comparison.cs) | Comparaison des modèles installés et distance d’édition sur les mots |
+| [Downloads.cs](Downloads.cs) | File de téléchargement en arrière-plan, pause, reprise et nouveaux essais |
 | [ModelsPage.cs](ModelsPage.cs) | Recherche, filtre par langue et cartes de modèles |
 | [Catalog.json](Catalog.json) | Modèles, révisions, empreintes, langues, licences et mesures publiées |
 | [Languages.cs](Languages.cs) | Codes et noms des langues, assemblage des écritures sans espaces |
@@ -70,6 +71,12 @@ Le projet [HandsFree.csproj](HandsFree.csproj) génère un seul exécutable auto
 Les différents fichiers de fenêtre forment une même classe partielle. `Draw` reconstruit les contrôles. Éviter de l’appeler à chaque tampon audio. La capsule affiche le niveau et le temps, puis l’état de transcription. `WS_EX_NOACTIVATE` l’empêche de prendre le focus. `SetWindowDisplayAffinity` la masque dans les captures quand elle affiche du texte. Les textes visibles sont choisis par `T(fr, en)`.
 
 `Benchmark` valide le modèle actif sur un extrait anglais, teste les cartes Vulkan disponibles et choisit le calcul automatique. `Compare` utilise une référence commune, sans corrections. Il affiche la médiane de trois essais après préchauffage. Les temps proviennent du worker et excluent le chargement, l’attente dans une file et l’insertion. Ils ne mesurent donc pas la latence perçue après relâchement. `--bench-live` de [LiveBench.cs](LiveBench.cs) rejoue un WAV en temps réel et mesure cette attente, hors insertion.
+
+Un téléchargement n’utilise pas `busy`, réservé au micro, au test de vitesse et à l’import. Le fichier partiel `.part` est la seule trace d’un téléchargement inachevé : sa taille suffit pour proposer la reprise. Rien ne redémarre sans action de l’utilisateur. À la fin, le modèle est activé quand l’application est libre, et seulement si le modèle actif n’a pas changé depuis la demande.
+
+`Flow.Measure` demande la mémoire graphique au worker. Windows met près d’une seconde à la fournir : ne pas l’utiliser pendant une dictée.
+
+`Suggested` choisit le modèle conseillé. Avant le premier test, une carte Vulkan détectée par `--adapters` suffit. `Options.SizeLimit` écarte les modèles au moins aussi gros qu’un modèle mis en avant qui a dépassé trois secondes sur l’extrait de onze secondes.
 
 ### Données et installation
 
@@ -81,4 +88,4 @@ Les différents fichiers de fenêtre forment une même classe partielle. `Draw` 
 | `%LOCALAPPDATA%\HandsFree\models` | Modèles optionnels et téléchargements en cours |
 | `.cache` et `dist` dans le dépôt | Ressources de compilation et livrables locaux ignorés par Git |
 
-Le choix de modèle est enregistré dans `ModelId`, le nom du fichier pour le catalogue. `ModelIndex` et `Language` ne servent qu’à lire une configuration antérieure à la 1.4.0 : ne pas déplacer les cinq premiers modèles de `Model.All`. `Catalog.json` est dérivé de `src-tauri/src/catalog/catalog.json` de Handy 0.10.3 (MIT), avec des descriptions propres à HandsFree. Une mise à jour d’un fichier de modèle change son nom ou son empreinte : vérifier les modèles déjà installés. [build.ps1](build.ps1) génère le manifeste de suppression utilisé par [setup.nsi](setup.nsi). L’utilisateur choisit séparément de supprimer les modèles supplémentaires, les préférences et l’historique. Voir [THIRD-PARTY.md](THIRD-PARTY.md) pour les licences.
+Le choix de modèle est enregistré dans `ModelId`, le nom du fichier pour le catalogue. `ModelIndex` et `Language` ne servent qu’à lire une configuration antérieure à la 1.4.0 : ne pas déplacer les cinq premiers modèles de `Model.All`. `Catalog.json` est dérivé de `src-tauri/src/catalog/catalog.json` de Handy 0.10.3 (MIT), avec des descriptions propres à HandsFree. Une mise à jour d’un fichier de modèle change son nom ou son empreinte : vérifier les modèles déjà installés. [build.ps1](build.ps1) génère le manifeste de suppression utilisé par [setup.nsi](setup.nsi). L’installateur envoie le message `0x8002` à la fenêtre pour fermer l’application avec l’accord de l’utilisateur. Il est ignoré pendant une dictée. L’utilisateur choisit séparément de supprimer les modèles supplémentaires, les préférences et l’historique. Voir [THIRD-PARTY.md](THIRD-PARTY.md) pour les licences.

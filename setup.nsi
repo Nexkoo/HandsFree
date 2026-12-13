@@ -19,12 +19,34 @@ SetCompressor zlib
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
 !insertmacro MUI_LANGUAGE "English"
+!ifndef TITLE
+  !define TITLE "HandsFree · Nexko"
+!endif
+LangString CloseText ${LANG_FRENCH} "HandsFree est ouvert. Le fermer pour continuer ?"
+LangString CloseText ${LANG_ENGLISH} "HandsFree is open. Close it to continue?"
+LangString QuitText ${LANG_FRENCH} "HandsFree est encore ouvert. Quitte-le depuis son icône près de l’horloge, puis réessaie."
+LangString QuitText ${LANG_ENGLISH} "HandsFree is still open. Quit it from its icon near the clock, then try again."
 
 !macro CheckRunning
-  FindWindow $0 "" "HandsFree · Nexko"
+  FindWindow $0 "" "${TITLE}"
   StrCmp $0 0 ready
-  MessageBox MB_OK|MB_ICONEXCLAMATION "Quittez HandsFree dans la zone de notification. / Quit HandsFree from the tray." /SD IDOK
+  MessageBox MB_OKCANCEL|MB_ICONQUESTION "$(CloseText)" /SD IDOK IDOK close
   Abort
+  close:
+  ; HandsFree 1.5 and later quit on this message, unless a dictation is in progress.
+  SendMessage $0 0x8002 0 0 /TIMEOUT=2000
+  StrCpy $1 0
+  wait:
+  Sleep 250
+  FindWindow $0 "" "${TITLE}"
+  StrCmp $0 0 closed
+  IntOp $1 $1 + 1
+  IntCmp $1 20 0 wait
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(QuitText)" /SD IDCANCEL IDRETRY close
+  Abort
+  closed:
+  ; The engine process ends just after the window.
+  Sleep 1000
   ready:
 !macroend
 Function .onInit

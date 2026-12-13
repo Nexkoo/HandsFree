@@ -13,7 +13,8 @@ using System.Runtime.InteropServices;
 
 record Result(string Text, long Ms, string Backend, long Memory, long? Dedicated, string? Language = null);
 // Parts of a request for models that write continuously. None runs a complete transcription.
-[Flags] enum Flow { None, Feed = 1, First = 2, Last = 4 }
+// Measure adds the graphics memory, which takes Windows almost a second to count.
+[Flags] enum Flow { None, Feed = 1, First = 2, Last = 4, Measure = 8 }
 
 sealed class Engine : IDisposable
 {
@@ -36,7 +37,7 @@ sealed class Engine : IDisposable
             var sample = Sample(args.Length > 2 ? args[2] : "jfk.wav");
             var path = Path.Combine(AppContext.BaseDirectory, args.Length > 3 ? args[3] : "tiny.bin");
             bool gpu = args.Contains("gpu");
-            Result Test(byte[] data) => engine.Run(path, gpu, "auto", data, default).GetAwaiter().GetResult();
+            Result Test(byte[] data) => engine.Run(path, gpu, "auto", data, default, flow: Flow.Measure).GetAwaiter().GetResult();
             Console.WriteLine(Hardware.Read());
             Test(sample);
             var result = Test(sample);
@@ -122,6 +123,7 @@ sealed class Engine : IDisposable
             while (true)
             {
                 var flow = (Flow)input.ReadInt32();
+                bool measure = gpu && flow.HasFlag(Flow.Measure); flow &= ~Flow.Measure;
                 var lang = input.ReadString();
                 var words = input.ReadString();
                 var bytes = input.ReadBytes(input.ReadInt32());
@@ -134,7 +136,6 @@ sealed class Engine : IDisposable
                 {
                     text.Append(modern!.Stream(pcm, Code(lang), flow.HasFlag(Flow.First), flow.HasFlag(Flow.Last)));
                     spoken = modern.Language; clock.Stop();
-                    if (gpu) dedicated ??= DedicatedBytes();
                 }
                 var regions = flow != Flow.None ? [] : vad.DetectSpeech(pcm).ToArray();
                 if (regions.Length > 0)
@@ -170,7 +171,7 @@ sealed class Engine : IDisposable
                         stt.Process(pcm[start..end]);
                     }
                     clock.Stop();
-                    if (gpu) dedicated ??= DedicatedBytes();
+                    if (measure) dedicated ??= DedicatedBytes();
                 }
                 output.Write(JsonSerializer.Serialize(new Result(text.ToString().Trim(), clock.ElapsedMilliseconds,
                     modern != null ? gpu ? "Vulkan" : "Cpu" : parakeet != null ? "Parakeet Ultra CPU" : RuntimeOptions.LoadedLibrary.ToString()!, Environment.WorkingSet, dedicated, spoken)));

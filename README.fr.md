@@ -1,4 +1,4 @@
-# HandsFree 1.4.0
+# HandsFree 1.5.0
 
 Dictée locale dans une centaine de langues pour Windows 11 x64, avec une interface en français et en anglais. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et transcribe.cpp.
 
@@ -6,8 +6,8 @@ Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[arc
 
 ## Première utilisation
 
-1. Lancer `dist\HandsFree-1.4.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
-2. Ouvrir HandsFree depuis le menu Démarrer. Sur une première installation, sélectionner la langue et le micro, puis choisir **Tester et commencer** ou **Commencer sans test**. Une mise à niveau conserve les préférences et peut relancer le test sur un extrait fourni, sans activer le micro.
+1. Lancer `dist\HandsFree-1.5.0-x64-setup.exe`. L’exécutable local est non signé. L’installation par utilisateur contient déjà Tiny et le moteur de transcription.
+2. Ouvrir HandsFree depuis le menu Démarrer. Au premier lancement, vérifier la langue et le micro, puis choisir **Installer et commencer**. Le modèle conseillé pour le PC se télécharge en arrière-plan et prend ensuite le relais. Un modèle plus léger et un départ **Sans téléchargement** sont aussi proposés. **Tester le micro** affiche le niveau sonore pendant trois secondes, sans rien enregistrer. Une mise à niveau conserve les préférences et peut relancer le test de vitesse sur un extrait fourni, sans activer le micro.
 3. Placer le curseur dans le Bloc-notes. Maintenir **Ctrl + Alt + Espace**, parler, puis relâcher les touches. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
 4. Ouvrir Réglages pour changer de micro, régler le thème ou choisir le mode bascule. **Langue dictée** propose les langues connues du modèle actif, ou une détection automatique. En mode bascule, un appui lance la dictée et le suivant l’arrête. Le mode Auto combine les deux : un appui de plus de 0,4 seconde s’arrête au relâchement, un appui court attend l’appui suivant. Pour changer le raccourci, cliquer dans le champ, appuyer sur les touches puis valider. Il faut Ctrl, Alt ou Windows, sauf pour F1 à F24.
 5. Fermer la fenêtre réduit HandsFree dans la zone de notification. Utiliser **Quitter** avant une mise à jour ou une désinstallation.
@@ -58,7 +58,7 @@ Chaque ligne indique la médiane de trois passages après préchauffage, hors ch
 | Russe | GigaAM v3 E2E-RNN-T | 261 Mio |
 | Langues moins courantes | Whisper Large v3 ou Turbo | 1,6 ou 0,8 Gio |
 
-**Télécharger** récupère un fichier depuis Hugging Face, vérifie son empreinte SHA-256 puis active le modèle. Un téléchargement interrompu peut reprendre. **Importer** accepte le même fichier GGUF, déjà présent sur le PC. Les modèles Voxtral demandent une carte graphique puissante et environ 5 Gio de mémoire graphique.
+**Télécharger** récupère un fichier depuis Hugging Face, vérifie son empreinte SHA-256 puis active le modèle, sauf si un autre a été choisi entre-temps. La dictée reste disponible. Le bas de la fenêtre indique la vitesse et le temps restant. **Pause** conserve la partie reçue. Une coupure de connexion est suivie de nouveaux essais automatiques. Après un redémarrage, **Reprendre** continue le téléchargement. **Importer** accepte le même fichier GGUF, déjà présent sur le PC. Les modèles Voxtral demandent une carte graphique puissante et environ 5 Gio de mémoire graphique.
 
 **Langue.** Un modèle qui ne détecte pas la langue, comme Canary, est précédé d’une écoute rapide par Whisper Tiny en mode automatique. Choisir la langue évite cette étape et les erreurs de détection. Si le modèle actif ne connaît pas la langue choisie, HandsFree le signale et passe en automatique.
 
@@ -82,7 +82,7 @@ Dans **Réglages**, choisir le thème Windows, clair ou sombre. La capsule affic
 
 Le mode mémoire automatique précharge le modèle et libère le moteur après cinq minutes sans utilisation. Le mode économie ne précharge rien. Si un micro sélectionné disparaît, vérifier la liste dans Réglages. Deux périphériques portant le même nom peuvent être confondus.
 
-Pour passer à la 1.4.0, quitter HandsFree depuis la zone de notification puis lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Tester CPU et GPU**.
+Pour passer à la 1.5.0, quitter HandsFree depuis la zone de notification puis lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Tester CPU et GPU**.
 
 ## Développement
 

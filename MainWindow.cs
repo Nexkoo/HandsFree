@@ -51,9 +51,10 @@ partial class MainWindow : Window
         var nav = new ScrollViewer { Content = side, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Background = Ink };
         DockPanel.SetDock(nav, Dock.Left); root.Children.Add(nav);
         cancel.Click += (_, _) => Cancel();
+        pause = TransferStrip();
         clearRecovery = ButtonOf(T("Effacer le texte récupéré", "Dismiss recovered text"), DismissRecovery);
         clearRecovery.Visibility = Visibility.Collapsed;
-        foreach (UIElement item in new UIElement[] { recovery, clearRecovery, status, cancel }) footer.Children.Add(item);
+        foreach (UIElement item in new UIElement[] { transferPanel, recovery, clearRecovery, status, cancel }) footer.Children.Add(item);
         DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
         pages.Margin = new(30, 22, 30, 30);
         scroll.Content = pages; root.Children.Add(scroll);
@@ -66,7 +67,7 @@ partial class MainWindow : Window
             Bind();
         };
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); } };
-        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
+        Closed += (_, _) => { fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
         timer.Tick += Tick;
         Loaded += async (_, _) =>
         {
@@ -77,7 +78,9 @@ partial class MainWindow : Window
                 busy = true;
                 try
                 {
-                    Capture.Check(); await LiveBench.Check(); CheckOverlay(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+                    using (var self = Process.GetCurrentProcess()) Console.WriteLine($"Startup {(DateTime.Now - self.StartTime).TotalMilliseconds:0} ms · {self.WorkingSet64 >> 20} MiB");
+                    Capture.Check(); await CheckDownloads(); await LiveBench.Check(); CheckOverlay(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
@@ -210,6 +213,11 @@ partial class MainWindow : Window
         box.Click += (_, _) => { try { change(box.IsChecked == true); Save(); } catch (Exception e) { box.IsChecked = value; Error(e); } };
         pages.Children.Add(box);
     }
+    void StartupCheck() => Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, b =>
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(Startup);
+        if (b) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
+    });
     static string? ShortcutOf(System.Windows.Input.Key key, System.Windows.Input.ModifierKeys modifiers)
     {
         // A global shortcut on a plain key such as Space or Tab would block normal typing everywhere.
@@ -232,6 +240,7 @@ partial class MainWindow : Window
         dark = o.FollowSystem ? Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0 : o.Dark;
 
         footer.Background = CardColor; status.Foreground = dark ? Mint : Accent;
+        transferText.Foreground = dark ? Brushes.White : Ink; pause.Content = "Pause"; System.Windows.Automation.AutomationProperties.SetName(transferBar, T("Progression du téléchargement", "Download progress"));
         clearRecovery.Content = T("Effacer le texte récupéré", "Dismiss recovered text");
         ((DockPanel)Content).Background = Background = dark ? ColorOf("#101922") : ColorOf("#F4F7F5");
         menu.Children.Clear(); pages.Children.Clear();
@@ -322,11 +331,7 @@ partial class MainWindow : Window
             Check(T("Couper le son du PC pendant l’enregistrement", "Mute the PC while recording"), o.MuteOutput, b => o.MuteOutput = b);
 
             Label("Application", 19);
-            Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, b =>
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(Startup);
-                if (b) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
-            });
+            StartupCheck();
             Check(T("Démarrer masqué", "Start hidden"), o.StartHidden, b => o.StartHidden = b);
             Check(T("Afficher l’icône près de l’horloge", "Show the icon near the clock"), !o.HideTray, b => { o.HideTray = !b; tray.Visible = b; });
             Hint("Au démarrage de Windows, HandsFree reste toujours masqué. Pour rouvrir cette fenêtre, relance HandsFree depuis le menu Démarrer.",
@@ -356,7 +361,7 @@ partial class MainWindow : Window
     static string[] History() => File.Exists(Options.Journal) ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(Options.Journal)) ?? [] : [];
     void Choose(Model m)
     {
-        engine.Dispose(); gpuDown = false; o.ModelId = m.Id; o.Benchmark = null; Save(); Draw(); status.Text = Active.ToString();
+        engine.Dispose(); gpuDown = false; o.ModelId = m.Id; o.Benchmark = null; Save(); Refresh(); status.Text = Active.ToString();
         Dispatcher.InvokeAsync(async () => await Benchmark());
     }
 }
