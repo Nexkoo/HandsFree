@@ -53,7 +53,8 @@ sealed class Engine : IDisposable
         // The installer asks for its own place on screen, so one window follows the other.
         if (args.FirstOrDefault(a => a.StartsWith("--at="))?[5..].Split(',') is [var left, var top] && int.TryParse(left, out int x) && int.TryParse(top, out int y))
             (window.WindowStartupLocation, window.Left, window.Top) = (WindowStartupLocation.Manual, x, y);
-        var code = app.Run(window); GC.KeepAlive(mutex); return code;
+        if (window.Discreet) new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+        var code = window.Discreet ? app.Run() : app.Run(window); GC.KeepAlive(mutex); return code;
     }
 
     [DllImport("ggml-vulkan-whisper", EntryPoint = "ggml_backend_vk_get_device_count")]

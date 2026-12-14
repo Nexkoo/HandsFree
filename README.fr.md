@@ -6,7 +6,9 @@ Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[arc
 
 ## Première utilisation
 
-1. Lancer `dist\HandsFree-1.8.0-x64-setup.exe`, puis **Installer**. L’exécutable local est non signé : Windows peut afficher un avertissement avant de l’ouvrir. Le logo se dessine pendant la copie des fichiers, puis HandsFree s’ouvre. Tiny et le moteur de transcription sont inclus.
+**[Télécharger HandsFree pour Windows 11](https://github.com/Nexkoo/HandsFree/releases/latest/download/HandsFree-Setup.exe)**
+
+1. Lancer `HandsFree-Setup.exe`, puis **Installer**. L’exécutable n’est pas signé : Windows peut afficher un avertissement avant de l’ouvrir. Le logo se dessine pendant la copie des fichiers, puis HandsFree s’ouvre. Tiny et le moteur de transcription sont inclus.
 2. Suivre les quatre étapes. **Micro** : parler, le trait suit la voix en direct et rien n’est enregistré. **Modèle** : le modèle conseillé se télécharge en arrière-plan ; un modèle plus léger et un départ **Sans téléchargement** sont aussi proposés. **Première dictée** : appuyer sur le raccourci, parler, appuyer à nouveau : le texte est transcrit sur le PC par Whisper Tiny et s’écrit dans la fenêtre. **Fin** : démarrage avec Windows et mises à jour. Le modèle téléchargé prend ensuite le relais. Une mise à niveau conserve les préférences et ne montre pas ces étapes.
 3. Placer le curseur dans le Bloc-notes. Appuyer sur **Ctrl + Alt + Espace**, parler, puis appuyer à nouveau. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.
 4. Ouvrir Réglages pour changer de micro, régler le thème ou choisir le comportement du raccourci. **Langue dictée** propose les langues connues du modèle actif, ou une détection automatique. **Basculer**, le choix par défaut, lance la dictée au premier appui et l’arrête au suivant. **Maintenir** écoute tant que les touches sont enfoncées. Le mode Auto combine les deux : un appui de plus de 0,4 seconde s’arrête au relâchement, un appui court attend l’appui suivant. Pour changer le raccourci, cliquer dans le champ, appuyer sur les touches puis valider. Il faut Ctrl, Alt ou Windows, sauf pour F1 à F24.
@@ -82,7 +84,7 @@ Dans **Réglages**, choisir le thème Windows, clair ou sombre. La capsule affic
 
 Le mode mémoire automatique précharge le modèle et libère le moteur après cinq minutes sans utilisation. Le mode économie ne précharge rien. Si un micro sélectionné disparaît, vérifier la liste dans Réglages. Deux périphériques portant le même nom peuvent être confondus.
 
-À partir de la 1.7.0, HandsFree demande à GitHub s’il existe une nouvelle version, au démarrage puis une fois par jour, la télécharge et vérifie son empreinte SHA-256. Aucune information sur toi ni sur tes dictées n’est envoyée. **Installer** remplace les fichiers et rouvre l’application. La recherche automatique se désactive dans **Réglages → Application**. Depuis une version plus ancienne, lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Mesurer** sur l’accueil.
+À partir de la 1.7.0, HandsFree demande à GitHub s’il existe une nouvelle version, au démarrage puis une fois par jour, la télécharge et vérifie son empreinte SHA-256. Aucune information sur toi ni sur tes dictées n’est envoyée. GitHub compte les téléchargements de chaque fichier, sans identifiant ajouté par HandsFree. **Installer** remplace les fichiers et rouvre l’application. La recherche automatique se désactive dans **Réglages → Application**. Depuis une version plus ancienne, lancer directement le nouvel installateur. Pour relancer la comparaison, choisir **Mesurer** sur l’accueil.
 
 ## Développement
 

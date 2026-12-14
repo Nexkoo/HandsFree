@@ -32,12 +32,14 @@ partial class MainWindow : Window
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindow(string? cls, string title);
     [DllImport("user32")] static extern bool PostMessage(nint hwnd, int message, nint w, nint l);
     public static void Reopen() => PostMessage(FindWindow(null, WindowTitle), 0x8001, 0, 0);
+    // Starts with the icon alone. Showing the window to hide it at once left it on screen, black, until the icon was clicked.
+    public readonly bool Discreet;
     public MainWindow(bool hidden, bool test, bool insertion)
     {
         isTest = test;
         o = test ? new Options { Shortcut = "Ctrl+Shift+F23", Speech = Spoken.Auto } : Options.Load();
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HandsFree;component/Buttons.xaml", UriKind.Relative) });
-        hidden |= o.StartHidden && o.Configured;
+        Discreet = !test && (hidden || o.StartHidden && o.Configured);
         UpdateTray(); tray.Visible = !o.HideTray;
         if (!test && !o.Configured) page = SetupPage;
         engine.Device = o.Device;
@@ -64,9 +66,10 @@ partial class MainWindow : Window
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); } };
         Closed += (_, _) => { Deafen(); fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); leaving.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
         timer.Tick += Tick;
-        Loaded += async (_, _) =>
+        if (Discreet) SourceInitialized += (_, _) => Launch(); else Loaded += (_, _) => Launch();
+        async void Launch()
         {
-            if (hidden) Hide();
+            if (test) Hide();
             timer.Start();
             if (test)
             {
@@ -110,10 +113,10 @@ partial class MainWindow : Window
                 _ = WatchUpdates();
                 if (page == SetupPage) return;
                 if (o.Benchmark != null && !o.Benchmark.Contains("MiB RAM")) o.Benchmark = null;
-                if (o.Configured && o.Benchmark == null && !hidden && !o.SkippedTest) await Benchmark();
+                if (o.Configured && o.Benchmark == null && !Discreet && !o.SkippedTest) await Benchmark();
                 else Prepare();
             }
-        };
+        }
         Draw();
     }
     async Task CheckInsertion()

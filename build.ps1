@@ -64,6 +64,8 @@ if ($LASTEXITCODE) {throw 'Installer window'}
 $total = (Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | Measure-Object Length -Sum).Sum
 & .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /DTOTAL=$total /INPUTCHARSET UTF8 setup.nsi
 if ($LASTEXITCODE) {throw 'NSIS'}
+# Same file under a second name: GitHub then counts new downloads apart from updates, see stats.ps1.
+Copy-Item "dist\HandsFree-$version-x64-setup.exe" dist\HandsFree-Setup.exe -Force
 Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin','.onnx','.txt' | Where-Object Name -ne 'SHA256SUMS.txt' | Get-FileHash | ForEach-Object {
     "$($_.Hash)  $($_.Path.Substring($PSScriptRoot.Length+6))"
 } | Set-Content dist\SHA256SUMS.txt -Encoding Ascii

@@ -8,7 +8,9 @@ Developer documentation in French includes the [handoff](HANDOFF.md), [architect
 
 ## Install and dictate
 
-1. Run `dist/HandsFree-1.8.0-x64-setup.exe`, then select **Install**. The local build is unsigned, so Windows may show a warning first. The logo is drawn while the files are copied, then HandsFree opens. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
+**[Download HandsFree for Windows 11](https://github.com/Nexkoo/HandsFree/releases/latest/download/HandsFree-Setup.exe)**
+
+1. Run `HandsFree-Setup.exe`, then select **Install**. The file is unsigned, so Windows may show a warning first. The logo is drawn while the files are copied, then HandsFree opens. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
 2. Follow the four steps. **Microphone**: speak, the line follows your voice live and nothing is recorded. **Model**: the suggested model downloads in the background; a lighter one and a start with **No download** are also offered. **First dictation**: press the shortcut, speak, press again: Whisper Tiny transcribes it on the PC and the text appears in the window. **End**: start with Windows and updates. The downloaded model then takes over. Upgrades keep your preferences and skip these steps.
 3. Focus an editable field in a regular desktop app. Press **Ctrl + Alt + Space**, speak, then press it again. Keep the same field focused. **Esc** cancels while recording or processing.
 4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle, the default, uses the shortcut once to start and once to stop. Hold listens while the keys are down. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set**. Ctrl, Alt or Windows is required, except for F1 to F24.
@@ -70,7 +72,7 @@ Dictation stops after one hour. Audio takes about 110 MiB per hour in RAM. Witho
 
 ## Version 1.1.0
 
-From 1.7.0, HandsFree asks GitHub for a new version at startup and once a day, downloads it and checks its SHA-256. Nothing about you or your dictations is sent. **Install** replaces the files and opens the app again. Turn the automatic check off in **Settings → Application**. To upgrade from an older version, run the new installer directly. Settings include system, light and dark themes, optional start and stop sounds and three overlay positions. The overlay displays live audio levels, elapsed time and a cancel button. Windows animation preferences are respected. Microphone names are tracked across device changes. Identically named devices may be indistinguishable.
+From 1.7.0, HandsFree asks GitHub for a new version at startup and once a day, downloads it and checks its SHA-256. Nothing about you or your dictations is sent. GitHub counts the downloads of each file, without any identifier added by HandsFree. **Install** replaces the files and opens the app again. Turn the automatic check off in **Settings → Application**. To upgrade from an older version, run the new installer directly. Settings include system, light and dark themes, optional start and stop sounds and three overlay positions. The overlay displays live audio levels, elapsed time and a cancel button. Windows animation preferences are respected. Microphone names are tracked across device changes. Identically named devices may be indistinguishable.
 
 Automatic memory mode preloads the current model and unloads it after five idle minutes. Select unload after use for lower idle memory. Use **Measure** on the home page to refresh the hardware comparison.
 

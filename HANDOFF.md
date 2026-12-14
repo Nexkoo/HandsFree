@@ -92,6 +92,12 @@ $app = '.\.cache\release\HandsFree.exe'
 
 L’application lit la dernière release de `Nexkoo/HandsFree` sans identifiant. Le dépôt doit donc être public, ou l’adresse dans [Updates.cs](Updates.cs) doit viser un dépôt public. Le tag suit la forme `v1.7.1` et l’installateur joint garde son nom, `HandsFree-1.7.1-x64-setup.exe`. GitHub calcule l’empreinte que l’application exige. Une release sans cet installateur est refusée. La confiance repose sur le compte GitHub, car l’installateur n’est pas signé.
 
+Joindre aussi `dist\HandsFree-Setup.exe`, le même installateur sous un nom fixe. Les liens de téléchargement des README visent ce nom, la mise à jour automatique vise l’autre. GitHub compte ainsi séparément les nouveaux téléchargements et les mises à jour. `.\stats.ps1` affiche les deux. Ce sont des téléchargements, pas des personnes, et supprimer une release efface ses chiffres.
+
+```powershell
+gh release create v1.8.0 dist\HandsFree-Setup.exe dist\HandsFree-1.8.0-x64-setup.exe --title "HandsFree 1.8.0" --notes-file notes.md
+```
+
 Le parcours complet a été essayé sur une copie isolée, de la 9.0.0 à la 9.0.1 avec un serveur local : fenêtre ouverte, application masquée et fichiers verrouillés. Il reste à le valider avec une vraie release.
 
 ## Risques à surveiller
