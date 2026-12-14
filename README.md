@@ -107,3 +107,19 @@ For interactive verification, run `.cache\release\HandsFree.exe --test-insertion
 - **installer/setup.nsi** installs per user and removes only packaged files by manifest.
 
 See [third-party notices](licenses/THIRD-PARTY.md) and [license](LICENSE). Keep model files, private recordings, signing material and build outputs outside Git.
+
+## Code signing policy
+
+Releases are not signed yet. HandsFree is preparing its application to the SignPath Foundation program for open source projects. Once accepted: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Nexko](https://github.com/Nexkoo)
+- Approvers: [Nexko](https://github.com/Nexkoo)
+
+### Privacy policy
+
+HandsFree has no account, no telemetry and no server of its own. Your voice, your dictations and your settings are never sent anywhere. The application connects to the internet in two cases only:
+
+- **Updates.** It asks [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) for a new version at startup and once a day, and downloads it. This is on by default. The last step of the first launch and **Settings → Application** turn it off.
+- **Models.** It downloads a model from [Hugging Face](https://huggingface.co/privacy) when you ask for it.
+
+Like any website, these services receive your IP address. HandsFree adds no identifier to the requests.
