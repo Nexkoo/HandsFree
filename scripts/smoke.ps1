@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-Set-Location $PSScriptRoot
+Set-Location (Split-Path $PSScriptRoot)
 $target = Join-Path $PWD ('.cache\smoke-' + [guid]::NewGuid())
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Nexko.HandsFree'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'HandsFree.lnk'
@@ -13,7 +13,7 @@ function Invoke-Setup($file,$arguments) {
     $p=Start-Process -FilePath $file -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode) {throw "$file exited $($p.ExitCode)"}
 }
-$version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
+$version = ([xml](Get-Content src\HandsFree.csproj -Raw)).Project.PropertyGroup.Version
 $setup = "$PWD\dist\HandsFree-$version-x64-setup.exe"
 Invoke-Setup $setup "/S /D=$target"
 try {

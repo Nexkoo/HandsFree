@@ -23,21 +23,21 @@ Get-Asset fonts\SourceSans3-Semibold.ttf $sans/SourceSans3-Semibold.ttf a3f4f8dc
 Get-Asset fonts\Literata36pt-Medium.ttf https://raw.githubusercontent.com/googlefonts/literata/0c2761b727a1b3a7cffd313c37f0f5163dfc7a63/fonts/ttf/Literata36pt-Medium.ttf 288d42c9bafbeff6aa84d0cc564e62f85b52680d9ae51bef654bc2b7b4fad140
 Get-Asset nsis.zip https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip C7D27F780DDB6CFFB4730138CD1591E841F4B7EDB155856901CDF5F214394FA1
 if (!(Test-Path .cache\nsis-3.11\makensis.exe)) {Expand-Archive .cache\nsis.zip .cache}
-dotnet restore --packages .cache/packages --locked-mode
+dotnet restore src --packages .cache/packages --locked-mode
 if ($LASTEXITCODE) {throw 'Restore'}
 $release = "$PSScriptRoot\.cache\release"
 if (Test-Path $release) {
     if ((Resolve-Path $release).Path -ne $release -or (Get-Item $release).LinkType) {throw $release}
     Remove-Item -LiteralPath $release -Recurse -Force
 }
-dotnet publish --no-restore -c Release -o $release
+dotnet publish src --no-restore -c Release -o $release
 if ($LASTEXITCODE) {throw 'Publish'}
 $crt = Get-Item "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$crt) {throw 'Missing Visual C++ x64 CRT'}
 Copy-Item "$($crt.FullName)\*.dll" $release
 # Windows looks next to a library for its dependencies, not next to the executable.
 Copy-Item "$($crt.FullName)\msvcp140.dll", "$($crt.FullName)\vcruntime140.dll", "$($crt.FullName)\vcruntime140_1.dll" "$release\transcribe"
-Copy-Item LICENSE,THIRD-PARTY.md,LICENSE-sherpa-onnx.txt,LICENSE-onnxruntime.txt,LICENSE-literata.txt,LICENSE-source-sans.txt $release
+Copy-Item LICENSE,licenses\* $release
 Copy-Item .cache\transcribe\licenses "$release\transcribe\licenses" -Recurse
 Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | ForEach-Object {
     'Delete "$INSTDIR\' + $_.FullName.Substring($release.Length+1) + '"'
@@ -53,18 +53,18 @@ if (Test-Path dist/models/parakeet-ultra) {
     & .cache\release\HandsFree.exe --test-parakeet "$PWD\dist\models\parakeet-ultra" | Out-Host
     if ($LASTEXITCODE) {throw 'Parakeet Ultra'}
 }
-$version = ([xml](Get-Content HandsFree.csproj -Raw)).Project.PropertyGroup.Version
+$version = ([xml](Get-Content src\HandsFree.csproj -Raw)).Project.PropertyGroup.Version
 # The installer window runs on the .NET Framework of Windows 11, without any file of its own.
 New-Item .cache\front -ItemType Directory -Force | Out-Null
 $framework = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $compiler = Join-Path (Split-Path (Get-Command dotnet).Source) "sdk\$(dotnet --version)\Roslyn\bincore\csc.dll"
 $parts = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Xaml','System.Xml','WPF\WindowsBase','WPF\PresentationCore','WPF\PresentationFramework' | ForEach-Object {"/r:$framework\$_.dll"}
-dotnet $compiler /nologo /noconfig /nostdlib /deterministic /optimize /langversion:latest /nullable:enable /define:SETUP /target:winexe /platform:x64 /win32icon:logo.ico /out:.cache\front\HandsFreeSetup.exe $parts Install.cs Look.cs Logo.cs
+dotnet $compiler /nologo /noconfig /nostdlib /deterministic /optimize /langversion:latest /nullable:enable /define:SETUP /target:winexe /platform:x64 /win32icon:assets\logo.ico /out:.cache\front\HandsFreeSetup.exe $parts installer\Install.cs src\Look.cs src\Logo.cs
 if ($LASTEXITCODE) {throw 'Installer window'}
 $total = (Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatch '\\(linux-x64|win-x86|win-arm64)\\' | Measure-Object Length -Sum).Sum
-& .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /DTOTAL=$total /INPUTCHARSET UTF8 setup.nsi
+& .cache\nsis-3.11\makensis.exe /V2 /DVERSION=$version /DTOTAL=$total /INPUTCHARSET UTF8 /NOCD installer\setup.nsi
 if ($LASTEXITCODE) {throw 'NSIS'}
-# Same file under a second name: GitHub then counts new downloads apart from updates, see stats.ps1.
+# Same file under a second name: GitHub then counts new downloads apart from updates, see scripts\stats.ps1.
 Copy-Item "dist\HandsFree-$version-x64-setup.exe" dist\HandsFree-Setup.exe -Force
 Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin','.onnx','.txt' | Where-Object Name -ne 'SHA256SUMS.txt' | Get-FileHash | ForEach-Object {
     "$($_.Hash)  $($_.Path.Substring($PSScriptRoot.Length+6))"

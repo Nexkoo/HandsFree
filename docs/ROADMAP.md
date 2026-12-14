@@ -1,6 +1,6 @@
 # Feuille de route
 
-La 1.8.0 est préparée localement. Voir le [journal](CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
+La 1.8.0 est la première version publiée. Voir le [journal](../CHANGELOG.md). Les sections suivantes décrivent des objectifs proposés. Elles ne constituent ni des fonctionnalités acquises ni une autorisation de publier.
 
 ## 1.3.0 — Transcription progressive (implémentée et essayée au micro)
 
@@ -37,7 +37,7 @@ Direction « Un seul trait » d’après le logo du propriétaire, écrans réor
 
 ## 1.7.0 — Mises à jour et menu de l’icône (implémentée)
 
-Recherche, téléchargement et installation des nouvelles versions, menu de la zone de notification redessiné. La publication des releases reste à décider.
+Recherche, téléchargement et installation des nouvelles versions, menu de la zone de notification redessiné.
 
 ## 1.8.0 — Installation et premier lancement (implémentée)
 

@@ -1,19 +1,19 @@
 # Reprendre HandsFree
 
-**Point de départ — 1.8.0 sur Windows 11 x64.** L’interface suit la direction « Un seul trait » validée par le propriétaire : noir et blanc, un trait de 2,5 pixels, rouge réservé à l’écoute. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](README.fr.md) décrit le produit côté utilisateur.
+**Point de départ — 1.8.0 sur Windows 11 x64.** L’interface suit la direction « Un seul trait » validée par le propriétaire : noir et blanc, un trait de 2,5 pixels, rouge réservé à l’écoute. Commencer par la [feuille de route](ROADMAP.md) et le [flux audio](ARCHITECTURE.md). Le [README français](../README.fr.md) décrit le produit côté utilisateur.
 
 ## Première session
 
-1. Ouvrir le dépôt local existant. Vérifier `git status -sb`, `git log -5 --oneline --decorate` et la version de [HandsFree.csproj](HandsFree.csproj). Les fichiers locaux non suivis peuvent être précieux. Ne pas réinitialiser le dépôt.
-2. Lire les consignes communes de [AGENTS.md](AGENTS.md). Examiner `Start`, `Stop` et `Complete` dans [Dictation.cs](Dictation.cs), puis `Capture.Add`, `Capture.Finish`, `Engine.Run`, `Engine.Worker` et `Desktop.Insert`.
+1. Ouvrir le dépôt local existant. Vérifier `git status -sb`, `git log -5 --oneline --decorate` et la version de [HandsFree.csproj](../src/HandsFree.csproj). Les fichiers locaux non suivis peuvent être précieux. Ne pas réinitialiser le dépôt.
+2. Lire les consignes communes de [AGENTS.md](../AGENTS.md). Examiner `Start`, `Stop` et `Complete` dans [Dictation.cs](../src/Dictation.cs), puis `Capture.Add`, `Capture.Finish`, `Engine.Run`, `Engine.Worker` et `Desktop.Insert`.
 3. Présenter une proposition de découpage et un protocole de mesure avant de modifier le moteur. Le modèle de texte local et la distribution publique sont des étapes ultérieures.
 
 ## Décisions à conserver
 
 - Le choix validé est C# avec .NET 10 et WPF pour Windows 11 x64. Les premières pistes Rust et Tauri ont été abandonnées. Le référentiel est indépendant de Handy.
-- La 1.2.0 comprend les ajouts de la 1.1.1. Ne pas chercher de commit 1.1.1 distinct. Les modèles et exécutables sont exclus du dépôt. Un nouveau clone nécessite la préparation des ressources via [build.ps1](build.ps1).
+- La 1.2.0 comprend les ajouts de la 1.1.1. Ne pas chercher de commit 1.1.1 distinct. Les modèles et exécutables sont exclus du dépôt. Un nouveau clone nécessite la préparation des ressources via [build.ps1](../build.ps1).
 - La dictée ne dépend d’aucun serveur. Le dictionnaire fonctionne par règles littérales après reconnaissance. Les essais de comparaison utilisent le texte brut. L’historique est facultatif.
-- Le logo a été redessiné en vectoriel d’après l’aperçu du propriétaire. La source est [logo.svg](logo.svg), le dessin de l’application est dans [Logo.cs](Logo.cs). `logo.ico` et `setup.bmp` en dérivent. Pour les écrans, utiliser `ui-ux-pro-max` avec la cible WPF. Sur la machine de développement, chercher son fichier dans `$HOME\.claude\skills\ui-ux-pro-max\SKILL.md` ou `$HOME\.agents\skills\ui-ux-pro-max\SKILL.md`. Python peut être disponible dans `$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe` même si la commande python est absente.
+- Le logo a été redessiné en vectoriel d’après l’aperçu du propriétaire. La source est [logo.svg](../assets/logo.svg), le dessin de l’application est dans [Logo.cs](../src/Logo.cs). `logo.ico` et `setup.bmp` en dérivent. Pour les écrans, utiliser `ui-ux-pro-max` avec la cible WPF. Sur la machine de développement, chercher son fichier dans `$HOME\.claude\skills\ui-ux-pro-max\SKILL.md` ou `$HOME\.agents\skills\ui-ux-pro-max\SKILL.md`. Python peut être disponible dans `$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe` même si la commande python est absente.
 - Les paquets sont locaux et non signés. Les sources, les tags, les installateurs et les publications GitHub Releases sont des livrables distincts. Aucune automatisation distante n’est requise pour compiler.
 
 ## Base de mesure
@@ -86,13 +86,13 @@ $app = '.\.cache\release\HandsFree.exe'
 - Le test WPF crée des options de test et utilise un raccourci différent de celui de l’application normale. Il couvre aussi le découpage sur signal synthétique, les corrections et le calcul des erreurs. Il ne prouve pas la bonne capture du microphone ni l’insertion dans un éditeur externe.
 - `--test-ui` affiche aussi le temps de démarrage et la mémoire de la fenêtre, de 0,5 à 1 seconde et 135 Mio sur la machine de validation. Il contrôle la reprise d’un téléchargement coupé avec un serveur simulé, puis la pause, la reprise et l’annulation dans la file.
 - `--test-insertion` requiert un bureau déverrouillé et le focus dans sa fenêtre de test. Le bureau automatisé a déjà échoué à fournir ce focus. Ne pas contourner le contrôle de cible. Tester ensuite manuellement dans le Bloc-notes, un navigateur et un éditeur de code avec un texte non sensible.
-- Le cycle complet de la 1.8.0 a été testé sur une copie isolée de la même machine, avec son propre dossier et ses propres clés : installation par la fenêtre, fichier verrouillé, réinstallation sur une application ouverte, mise à jour silencieuse, désinstallation annulée puis effectuée. La première dictée a été essayée avec une voix de synthèse injectée à la place du micro. Restent à valider un PC vierge et un vrai micro. Le script [smoke.ps1](smoke.ps1) refuse une installation existante.
+- Le cycle complet de la 1.8.0 a été testé sur une copie isolée de la même machine, avec son propre dossier et ses propres clés : installation par la fenêtre, fichier verrouillé, réinstallation sur une application ouverte, mise à jour silencieuse, désinstallation annulée puis effectuée. La première dictée a été essayée avec une voix de synthèse injectée à la place du micro. Restent à valider un PC vierge et un vrai micro. Le script [smoke.ps1](../scripts/smoke.ps1) refuse une installation existante.
 
 ## Publier une version
 
-L’application lit la dernière release de `Nexkoo/HandsFree` sans identifiant. Le dépôt doit donc être public, ou l’adresse dans [Updates.cs](Updates.cs) doit viser un dépôt public. Le tag suit la forme `v1.7.1` et l’installateur joint garde son nom, `HandsFree-1.7.1-x64-setup.exe`. GitHub calcule l’empreinte que l’application exige. Une release sans cet installateur est refusée. La confiance repose sur le compte GitHub, car l’installateur n’est pas signé.
+L’application lit la dernière release de `Nexkoo/HandsFree` sans identifiant. Le dépôt doit donc être public, ou l’adresse dans [Updates.cs](../src/Updates.cs) doit viser un dépôt public. Le tag suit la forme `v1.7.1` et l’installateur joint garde son nom, `HandsFree-1.7.1-x64-setup.exe`. GitHub calcule l’empreinte que l’application exige. Une release sans cet installateur est refusée. La confiance repose sur le compte GitHub, car l’installateur n’est pas signé.
 
-Joindre aussi `dist\HandsFree-Setup.exe`, le même installateur sous un nom fixe. Les liens de téléchargement des README visent ce nom, la mise à jour automatique vise l’autre. GitHub compte ainsi séparément les nouveaux téléchargements et les mises à jour. `.\stats.ps1` affiche les deux. Ce sont des téléchargements, pas des personnes, et supprimer une release efface ses chiffres.
+Joindre aussi `dist\HandsFree-Setup.exe`, le même installateur sous un nom fixe. Les liens de téléchargement des README visent ce nom, la mise à jour automatique vise l’autre. GitHub compte ainsi séparément les nouveaux téléchargements et les mises à jour. `.\scripts\stats.ps1` affiche les deux. Ce sont des téléchargements, pas des personnes, et supprimer une release efface ses chiffres.
 
 ```powershell
 gh release create v1.8.0 dist\HandsFree-Setup.exe dist\HandsFree-1.8.0-x64-setup.exe --title "HandsFree 1.8.0" --notes-file notes.md

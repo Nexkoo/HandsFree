@@ -4,7 +4,7 @@
 
 HandsFree turns speech into text at the cursor. It is an independent Windows application inspired by [Handy](https://handy.computer/). It dictates in about a hundred languages with 75 downloadable models. Speech processing runs on the PC with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), on CPU or any Vulkan graphics card.
 
-Developer documentation in French includes the [handoff](HANDOFF.md), [architecture](ARCHITECTURE.md), [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
+Developer documentation in French includes the [handoff](docs/HANDOFF.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Install and dictate
 
@@ -82,7 +82,7 @@ On Windows x64 install .NET 10 SDK and Visual Studio 2022 Build Tools with the x
 
 ```powershell
 .\build.ps1
-.\smoke.ps1
+.\scripts\smoke.ps1
 ```
 
 The build downloads pinned assets, restores locked NuGet packages, publishes a self-contained executable, runs CPU recognition and a silence check, then builds NSIS. The smoke test needs a clean Windows account without HandsFree installed. It exercises setup, reinstall, CPU transcription, WPF screens in both languages, hotkey registration and uninstall. It temporarily creates a Start menu shortcut and a Windows uninstall entry.
@@ -104,6 +104,6 @@ For interactive verification, run `.cache\release\HandsFree.exe --test-insertion
 - **Engine.cs** isolates native inference in a child process. Anonymous pipes carry PCM and results. Silero trims leading and trailing silence before recognition.
 - **Desktop.cs** registers Windows hotkeys and inserts Unicode or pastes into the target window.
 - **Models.cs** manages hardware estimates, configuration, downloads and integrity checks.
-- **setup.nsi** installs per user and removes only packaged files by manifest.
+- **installer/setup.nsi** installs per user and removes only packaged files by manifest.
 
-See [third-party notices](THIRD-PARTY.md) and [license](LICENSE). Keep model files, private recordings, signing material and build outputs outside Git.
+See [third-party notices](licenses/THIRD-PARTY.md) and [license](LICENSE). Keep model files, private recordings, signing material and build outputs outside Git.

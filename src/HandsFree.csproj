@@ -9,7 +9,7 @@
     <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
     <Nullable>enable</Nullable>
     <Version>1.8.0</Version>
-    <ApplicationIcon>logo.ico</ApplicationIcon>
+    <ApplicationIcon>..\assets\logo.ico</ApplicationIcon>
     <Company>Nexko</Company>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -21,10 +21,9 @@
     <PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
     <PackageReference Include="NAudio" Version="2.2.1"/>
-    <Content Include=".cache\tiny.bin;.cache\vad.bin;.cache\jfk.wav" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
-    <Content Include=".cache\transcribe\*.dll" Link="transcribe\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
-    <Resource Include=".cache\fonts\*.ttf" LogicalName="fonts/%(Filename)%(Extension)" Link="fonts\%(Filename)%(Extension)"/>
-    <Compile Remove="Install.cs"/>
+    <Content Include="..\.cache\tiny.bin;..\.cache\vad.bin;..\.cache\jfk.wav" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="..\.cache\transcribe\*.dll" Link="transcribe\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Resource Include="..\.cache\fonts\*.ttf" LogicalName="fonts/%(Filename)%(Extension)" Link="fonts\%(Filename)%(Extension)"/>
     <EmbeddedResource Include="Catalog.json" LogicalName="Catalog.json"/>
   </ItemGroup>
 </Project>

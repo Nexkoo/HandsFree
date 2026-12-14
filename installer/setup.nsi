@@ -10,9 +10,9 @@ SetCompressor zlib
 !include FileFunc.nsh
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Nexko.HandsFree"
 !define MUI_ABORTWARNING
-!define MUI_ICON "logo.ico"
-!define MUI_UNICON "logo.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "setup.bmp"
+!define MUI_ICON "assets\logo.ico"
+!define MUI_UNICON "assets\logo.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "installer\setup.bmp"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
@@ -85,7 +85,7 @@ FunctionEnd
 !macro Front ARGUMENTS
   InitPluginsDir
   File "/oname=$PLUGINSDIR\HandsFreeSetup.exe" ".cache\front\HandsFreeSetup.exe"
-  File "/oname=$PLUGINSDIR\Buttons.xaml" "Buttons.xaml"
+  File "/oname=$PLUGINSDIR\Buttons.xaml" "src\Buttons.xaml"
   File "/oname=$PLUGINSDIR\SourceSans3-Regular.ttf" ".cache\fonts\SourceSans3-Regular.ttf"
   File "/oname=$PLUGINSDIR\SourceSans3-Semibold.ttf" ".cache\fonts\SourceSans3-Semibold.ttf"
   File "/oname=$PLUGINSDIR\Literata36pt-Medium.ttf" ".cache\fonts\Literata36pt-Medium.ttf"

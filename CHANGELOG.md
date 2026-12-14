@@ -9,7 +9,8 @@ Les numéros correspondent aux versions de l’application. Les installateurs so
 - Le trait du logo réagit en direct à la voix pendant l’essai du micro. Un micro muet, trop faible ou absent est signalé.
 - La première dictée est réelle : même raccourci, même moteur et même écriture que dans les autres applications. L’écran précise que cet essai utilise le petit modèle fourni et quel modèle plus précis prendra le relais.
 - Le raccourci fonctionne par défaut en mode **Basculer** : un appui pour parler, un autre pour terminer. Les réglages existants ne changent pas.
-- Lien de téléchargement fixe et `stats.ps1`, qui lit les téléchargements comptés par GitHub. L’application n’envoie rien de plus.
+- Lien de téléchargement fixe et `scripts\stats.ps1`, qui lit les téléchargements comptés par GitHub. L’application n’envoie rien de plus.
+- Dépôt rangé par dossiers : `src`, `installer`, `assets`, `docs`, `licenses` et `scripts`.
 - Au démarrage avec Windows, la fenêtre ne reste plus affichée en noir : seule l’icône apparaît.
 - Garder le raccourci enfoncé ne relance plus la dictée en boucle.
 - Si les touches restent enfoncées dans ce mode, HandsFree explique qu’un seul appui suffit. À la fin, le texte attend jusqu’à dix secondes qu’elles soient relâchées.

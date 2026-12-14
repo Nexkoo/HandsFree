@@ -2,7 +2,7 @@
 
 Dictée locale dans une centaine de langues pour Windows 11 x64, avec une interface en français et en anglais. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et transcribe.cpp.
 
-Pour reprendre le développement, consulter la [passation](HANDOFF.md), l’[architecture](ARCHITECTURE.md), la [feuille de route](ROADMAP.md) et l’[historique des versions](CHANGELOG.md).
+Pour reprendre le développement, consulter la [passation](docs/HANDOFF.md), l’[architecture](docs/ARCHITECTURE.md), la [feuille de route](docs/ROADMAP.md) et l’[historique des versions](CHANGELOG.md).
 
 ## Première utilisation
 
@@ -90,7 +90,7 @@ Le mode mémoire automatique précharge le modèle et libère le moteur après c
 
 Prérequis de compilation sous Windows x64 : SDK .NET 10 et Build Tools Visual Studio 2022 avec les fichiers redistribuables Visual C++ x64. Exécuter `.\build.ps1` dans PowerShell depuis la racine du dépôt. Le script restaure les dépendances, vérifie les téléchargements, teste le moteur et génère l’installateur NSIS autonome.
 
-Sur un compte sans installation existante, `.\smoke.ps1` vérifie installation, mise à niveau, transcription CPU, silence, interface bilingue, raccourci et désinstallation. Le test modifie temporairement le menu Démarrer et l’inscription aux applications Windows.
+Sur un compte sans installation existante, `.\scripts\smoke.ps1` vérifie installation, mise à niveau, transcription CPU, silence, interface bilingue, raccourci et désinstallation. Le test modifie temporairement le menu Démarrer et l’inscription aux applications Windows.
 
 Pour tester aussi le comparateur avec les modèles déjà installés, définir `$env:HF_COMPARE_TEST='1'` avant la compilation. Ce test peut durer plusieurs minutes.
 
@@ -101,4 +101,4 @@ Tests complémentaires en session déverrouillée
 .\.cache\release\HandsFree.exe --test gpu | Out-Host
 ```
 
-Sélectionner le champ de test pour vérifier la saisie Unicode. Pour un essai réel, utiliser le Bloc-notes, puis vérifier les deux modes, l’annulation et le changement de fenêtre. Voir aussi [l’architecture](README.md#architecture) et les [licences tierces](THIRD-PARTY.md).
+Sélectionner le champ de test pour vérifier la saisie Unicode. Pour un essai réel, utiliser le Bloc-notes, puis vérifier les deux modes, l’annulation et le changement de fenêtre. Voir aussi [l’architecture](README.md#architecture) et les [licences tierces](licenses/THIRD-PARTY.md).
