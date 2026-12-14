@@ -8,6 +8,8 @@ Pour reprendre le développement, consulter la [passation](docs/HANDOFF.md), l�
 
 **[Télécharger HandsFree pour Windows 11](https://github.com/Nexkoo/HandsFree/releases/latest/download/HandsFree-Setup.exe)**
 
+> **Contrôle intelligent des applications.** HandsFree n’est pas encore signé. Si cette protection de Windows 11 est activée, elle peut bloquer l’installateur ou l’application, et Windows ne permet pas d’exception pour une seule application. Pour vérifier, ouvrir Sécurité Windows → Contrôle des applications et du navigateur → Contrôle intelligent des applications. La désactiver réduit la protection de tout le PC : ce n’est pas conseillé uniquement pour HandsFree.
+
 1. Lancer `HandsFree-Setup.exe`, puis **Installer**. L’exécutable n’est pas signé : Windows peut afficher un avertissement avant de l’ouvrir. Le logo se dessine pendant la copie des fichiers, puis HandsFree s’ouvre. Tiny et le moteur de transcription sont inclus.
 2. Suivre les quatre étapes. **Micro** : parler, le trait suit la voix en direct et rien n’est enregistré. **Modèle** : le modèle conseillé se télécharge en arrière-plan ; un modèle plus léger et un départ **Sans téléchargement** sont aussi proposés. **Première dictée** : appuyer sur le raccourci, parler, appuyer à nouveau : le texte est transcrit sur le PC par Whisper Tiny et s’écrit dans la fenêtre. **Fin** : démarrage avec Windows et mises à jour. Le modèle téléchargé prend ensuite le relais. Une mise à niveau conserve les préférences et ne montre pas ces étapes.
 3. Placer le curseur dans le Bloc-notes. Appuyer sur **Ctrl + Alt + Espace**, parler, puis appuyer à nouveau. Garder le même champ actif jusqu’à l’insertion. **Échap** annule la dictée.

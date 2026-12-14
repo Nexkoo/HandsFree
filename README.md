@@ -10,6 +10,8 @@ Developer documentation in French includes the [handoff](docs/HANDOFF.md), [arch
 
 **[Download HandsFree for Windows 11](https://github.com/Nexkoo/HandsFree/releases/latest/download/HandsFree-Setup.exe)**
 
+> **Smart App Control.** HandsFree is not signed yet. If this Windows 11 protection is on, it can block the installer or the app, and Windows offers no exception for a single app. To check, open Windows Security → App & browser control → Smart App Control. Turning it off lowers the protection of the whole PC, so we do not recommend doing it just for HandsFree.
+
 1. Run `HandsFree-Setup.exe`, then select **Install**. The file is unsigned, so Windows may show a warning first. The logo is drawn while the files are copied, then HandsFree opens. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
 2. Follow the four steps. **Microphone**: speak, the line follows your voice live and nothing is recorded. **Model**: the suggested model downloads in the background; a lighter one and a start with **No download** are also offered. **First dictation**: press the shortcut, speak, press again: Whisper Tiny transcribes it on the PC and the text appears in the window. **End**: start with Windows and updates. The downloaded model then takes over. Upgrades keep your preferences and skip these steps.
 3. Focus an editable field in a regular desktop app. Press **Ctrl + Alt + Space**, speak, then press it again. Keep the same field focused. **Esc** cancels while recording or processing.
