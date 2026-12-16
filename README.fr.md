@@ -107,11 +107,11 @@ Sélectionner le champ de test pour vérifier la saisie Unicode. Pour un essai r
 
 ## Signature et confidentialité
 
-Les versions ne sont pas encore signées. HandsFree prépare sa demande au programme de SignPath Foundation pour les projets open source. Le texte de référence, exigé par ce programme, est la [politique de signature en anglais](README.md#code-signing-policy). [Nexko](https://github.com/Nexkoo) écrit, relit et approuve chaque version.
+Les versions GitHub ne sont pas encore signées. HandsFree Voice, la version du Microsoft Store publiée par MCMinelab, est signée par Microsoft. HandsFree prépare sa demande au programme de SignPath Foundation pour les projets open source. Le texte de référence, exigé par ce programme, est la [politique de signature en anglais](README.md#code-signing-policy). [Nexko](https://github.com/Nexkoo) écrit, relit et approuve chaque version.
 
 HandsFree n’a ni compte, ni télémétrie, ni serveur. Ta voix, tes dictées et tes réglages ne sont jamais envoyés. L’application se connecte à Internet dans deux cas seulement :
 
-- **Mises à jour.** Elle demande à [GitHub](https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement) s’il existe une nouvelle version, au démarrage et une fois par jour, puis la télécharge. C’est activé par défaut. La dernière étape du premier lancement et **Réglages → Application** permettent de le désactiver.
+- **Mises à jour.** Elle demande à [GitHub](https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement) s’il existe une nouvelle version, au démarrage et une fois par jour, puis la télécharge. C’est activé par défaut. La dernière étape du premier lancement et **Réglages → Application** permettent de le désactiver. HandsFree Voice ne le fait jamais : le Microsoft Store la met à jour.
 - **Modèles.** Elle télécharge un modèle depuis [Hugging Face](https://huggingface.co/privacy) quand tu le demandes.
 
 Comme n’importe quel site, ces services reçoivent ton adresse IP. HandsFree n’ajoute aucun identifiant aux requêtes.

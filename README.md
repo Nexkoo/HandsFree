@@ -112,7 +112,7 @@ See [third-party notices](licenses/THIRD-PARTY.md) and [license](LICENSE). Keep 
 
 ## Code signing policy
 
-Releases are not signed yet. HandsFree is preparing its application to the SignPath Foundation program for open source projects. Once accepted: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+The GitHub releases are not signed yet. HandsFree Voice, the Microsoft Store version published by MCMinelab, is signed by Microsoft. HandsFree is preparing its application to the SignPath Foundation program for open source projects. Once accepted: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - Committers and reviewers: [Nexko](https://github.com/Nexkoo)
 - Approvers: [Nexko](https://github.com/Nexkoo)
@@ -121,7 +121,7 @@ Releases are not signed yet. HandsFree is preparing its application to the SignP
 
 HandsFree has no account, no telemetry and no server of its own. Your voice, your dictations and your settings are never sent anywhere. The application connects to the internet in two cases only:
 
-- **Updates.** It asks [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) for a new version at startup and once a day, and downloads it. This is on by default. The last step of the first launch and **Settings → Application** turn it off.
+- **Updates.** It asks [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) for a new version at startup and once a day, and downloads it. This is on by default. The last step of the first launch and **Settings → Application** turn it off. HandsFree Voice never does this: the Microsoft Store updates it.
 - **Models.** It downloads a model from [Hugging Face](https://huggingface.co/privacy) when you ask for it.
 
 Like any website, these services receive your IP address. HandsFree adds no identifier to the requests.

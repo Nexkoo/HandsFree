@@ -32,13 +32,24 @@ partial class MainWindow : Window
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindow(string? cls, string title);
     [DllImport("user32")] static extern bool PostMessage(nint hwnd, int message, nint w, nint l);
     static readonly string TitleText = Store.Packaged ? "HandsFree Voice · MCMinelab" : WindowTitle;
+    // Store screenshots: the window at 1280 x 720, drawn at 150 % for 1920 x 1080, with the blank test settings.
+    void Shot(string file)
+    {
+        Width = 1280; Height = 720; UpdateLayout();
+        var root = (FrameworkElement)Content; var area = new Rect(0, 0, 1280, 720);
+        root.Measure(area.Size); root.Arrange(area); root.UpdateLayout();
+        var frame = new DrawingVisual();
+        using (var dc = frame.RenderOpen()) dc.DrawRectangle(Background, null, area);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(1920, 1080, 144, 144, PixelFormats.Pbgra32); bitmap.Render(frame); bitmap.Render(root);
+        using var png = File.Create(file); new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(bitmap) } }.Save(png);
+    }
     public static void Reopen() => PostMessage(FindWindow(null, TitleText), 0x8001, 0, 0);
     // Starts with the icon alone. Showing the window to hide it at once left it on screen, black, until the icon was clicked.
     public readonly bool Discreet;
     public MainWindow(bool hidden, bool test, bool insertion)
     {
         isTest = test;
-        o = test ? new Options { Shortcut = "Ctrl+Shift+F23", Speech = Spoken.Auto } : Options.Load();
+        o = test ? new Options { Shortcut = Environment.GetEnvironmentVariable("HF_SHOTS") == null ? "Ctrl+Shift+F23" : new Options().Shortcut, Speech = Spoken.Auto } : Options.Load();
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HandsFree;component/Buttons.xaml", UriKind.Relative) });
         Discreet = !test && (hidden || o.StartHidden && o.Configured);
         UpdateTray(); tray.Visible = !o.HideTray;
@@ -87,7 +98,7 @@ partial class MainWindow : Window
                         o.English = english; Bind();
                         o.FollowSystem = false; o.Dark = english;
                         o.Live = english; o.Submit = english ? 1 : 0; o.Memory = english ? 4 : 1; o.Position = english ? 0 : HiddenOverlay;
-                        for (page = 0; page <= SetupPage; page++) { Draw(); UpdateLayout(); }
+                        for (page = 0; page <= SetupPage; page++) { Draw(); UpdateLayout(); if (Environment.GetEnvironmentVariable("HF_SHOTS") is string shots) Shot(Path.Combine(shots, $"{(english ? "en" : "fr")}-{page}.png")); }
                         page = SetupPage; CheckSetup(); page++;
                     }
                     if (Environment.GetEnvironmentVariable("HF_BENCHMARK_TEST") == "1")
