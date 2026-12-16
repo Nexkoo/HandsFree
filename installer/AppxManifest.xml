@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft Store package. Identity values come from Partner Center; build.ps1 fills in the version. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="MCMinelab.HandsFreeVoice" Publisher="CN=D832A27D-ED77-47FD-8C5E-C1C6F9A7C03A" Version="VERSION.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>HandsFree Voice</DisplayName>
+    <PublisherDisplayName>MCMinelab</PublisherDisplayName>
+    <Logo>store\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="fr-FR"/>
+    <Resource Language="en-US"/>
+  </Resources>
+  <Applications>
+    <Application Id="HandsFree" Executable="HandsFree.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="HandsFree Voice" Description="Local voice dictation for Windows" BackgroundColor="transparent"
+        Square150x150Logo="store\Square150x150Logo.png" Square44x44Logo="store\Square44x44Logo.png"/>
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="HandsFree.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="HandsFree" Enabled="false" DisplayName="HandsFree Voice"/>
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient"/>
+    <rescap:Capability Name="runFullTrust"/>
+    <DeviceCapability Name="microphone"/>
+  </Capabilities>
+</Package>

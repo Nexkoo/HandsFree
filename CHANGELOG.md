@@ -2,6 +2,12 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.8.1
+
+- Version pour le Microsoft Store, **HandsFree Voice**, éditée par MCMinelab. Le Store la signe, ce qui évite le blocage du Contrôle intelligent des applications, et installe les nouvelles versions. `build.ps1` produit le paquet `HandsFree-Voice-1.8.1-x64.msix` en plus de l’installateur.
+- Dans cette version, le démarrage avec Windows passe par le Store, les données sont rangées dans le dossier de l’application et supprimées avec elle, et la mise à jour par GitHub disparaît des réglages. Si la version GitHub est aussi installée, les réglages proposent de la désinstaller.
+- L’application cible le SDK Windows 10.0.22000 pour accéder au démarrage du Store. Elle grandit d’environ 25 Mo. La version GitHub ne change pas de comportement.
+
 ## 1.8.0
 
 - Installation en un clic, dans une fenêtre aux couleurs de HandsFree. Le trait du logo se dessine à mesure que les fichiers sont copiés, puis l’application s’ouvre au même endroit. Le raccourci du Bureau n’est plus proposé ; celui du menu Démarrer reste créé.

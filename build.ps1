@@ -66,6 +66,28 @@ $total = (Get-ChildItem $release -Recurse -File | Where-Object FullName -NotMatc
 if ($LASTEXITCODE) {throw 'NSIS'}
 # Same file under a second name: GitHub then counts new downloads apart from updates, see scripts\stats.ps1.
 Copy-Item "dist\HandsFree-$version-x64-setup.exe" dist\HandsFree-Setup.exe -Force
+# Microsoft Store package: the same files, a manifest and tiles drawn from the icon. The Store signs it.
+$store = "$PSScriptRoot\.cache\msix"
+if (Test-Path $store) {Remove-Item -LiteralPath $store -Recurse -Force}
+Copy-Item $release $store -Recurse
+'linux-x64','win-x86','win-arm64' | ForEach-Object {Get-ChildItem $store -Recurse -Directory -Filter $_ | Remove-Item -Recurse -Force}
+New-Item "$store\store" -ItemType Directory | Out-Null
+(Get-Content installer\AppxManifest.xml -Raw).Replace('VERSION', $version) | Set-Content "$store\AppxManifest.xml" -Encoding UTF8
+Add-Type -AssemblyName System.Drawing
+# Every image of logo.ico is a PNG; the largest one, 256 pixels, is listed with a width of 0.
+$ico = [IO.File]::ReadAllBytes("$PSScriptRoot\assets\logo.ico")
+$entry = 0..([BitConverter]::ToUInt16($ico, 4) - 1) | ForEach-Object {6 + 16 * $_} | Where-Object {$ico[$_] -eq 0} | Select-Object -First 1
+$icon = [System.Drawing.Bitmap]::FromStream((New-Object IO.MemoryStream $ico, ([BitConverter]::ToInt32($ico, $entry + 12)), ([BitConverter]::ToInt32($ico, $entry + 8))))
+@{Square44x44Logo = 44; StoreLogo = 50; Square150x150Logo = 150}.GetEnumerator() | ForEach-Object {
+    $tile = New-Object System.Drawing.Bitmap $_.Value, $_.Value
+    $pen = [System.Drawing.Graphics]::FromImage($tile)
+    $pen.InterpolationMode = 'HighQualityBicubic'; $pen.DrawImage($icon, 0, 0, $_.Value, $_.Value); $pen.Dispose()
+    $tile.Save("$store\store\$($_.Key).png", [System.Drawing.Imaging.ImageFormat]::Png); $tile.Dispose()
+}
+$makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+& $makeappx.FullName pack /o /h SHA256 /d $store /p "dist\HandsFree-Voice-$version-x64.msix" | Select-Object -Last 1 | Out-Host
+if ($LASTEXITCODE) {throw 'MSIX'}
+
 Get-ChildItem dist -Recurse -File | Where-Object Extension -In '.exe','.bin','.onnx','.txt' | Where-Object Name -ne 'SHA256SUMS.txt' | Get-FileHash | ForEach-Object {
     "$($_.Hash)  $($_.Path.Substring($PSScriptRoot.Length+6))"
 } | Set-Content dist\SHA256SUMS.txt -Encoding Ascii

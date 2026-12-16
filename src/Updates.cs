@@ -119,6 +119,7 @@ partial class MainWindow
     }
     void UpdateSettings()
     {
+        if (Store.Packaged) { Label($"HandsFree {Current}"); Put(Hint(T("Le Microsoft Store installe les nouvelles versions.", "The Microsoft Store installs new versions."))); return; }
         var action = ButtonOf(update == null ? T("Rechercher", "Check now") : ready ? T("Installer", "Install") : T("Voir", "View"), async () => { if (update == null) await Search(true); else if (!searching) await Install(); }, true);
         updateText = Hint(updateNote == "" ? T("Version installée.", "Installed version.") : updateNote);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(updateText, System.Windows.Automation.AutomationLiveSetting.Polite);

@@ -46,10 +46,10 @@ sealed class Engine : IDisposable
                 && Test(new byte[64000]).Text == "" ? 0 : 1;
         }
         var test = args.SequenceEqual(["--test-ui"]) || args.SequenceEqual(["--test-insertion"]);
-        using var mutex = new Mutex(true, test ? null : @"Local\Nexko.HandsFree", out bool first);
+        using var mutex = new Mutex(true, test ? null : Store.Packaged ? @"Local\MCMinelab.HandsFreeVoice" : @"Local\Nexko.HandsFree", out bool first);
         if (!first) { MainWindow.Reopen(); return 0; }
         var app = new System.Windows.Application();
-        var window = new MainWindow(test || args.Contains("--tray"), test, args.Contains("--test-insertion") && test);
+        var window = new MainWindow(test || args.Contains("--tray") || Store.StartedWithWindows, test, args.Contains("--test-insertion") && test);
         // The installer asks for its own place on screen, so one window follows the other.
         if (args.FirstOrDefault(a => a.StartsWith("--at="))?[5..].Split(',') is [var left, var top] && int.TryParse(left, out int x) && int.TryParse(top, out int y))
             (window.WindowStartupLocation, window.Left, window.Top) = (WindowStartupLocation.Manual, x, y);

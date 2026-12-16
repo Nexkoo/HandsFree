@@ -31,7 +31,8 @@ partial class MainWindow : Window
     string T(string fr, string en) => o.English ? en : fr;
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindow(string? cls, string title);
     [DllImport("user32")] static extern bool PostMessage(nint hwnd, int message, nint w, nint l);
-    public static void Reopen() => PostMessage(FindWindow(null, WindowTitle), 0x8001, 0, 0);
+    static readonly string TitleText = Store.Packaged ? "HandsFree Voice · MCMinelab" : WindowTitle;
+    public static void Reopen() => PostMessage(FindWindow(null, TitleText), 0x8001, 0, 0);
     // Starts with the icon alone. Showing the window to hide it at once left it on screen, black, until the icon was clicked.
     public readonly bool Discreet;
     public MainWindow(bool hidden, bool test, bool insertion)
@@ -43,7 +44,7 @@ partial class MainWindow : Window
         UpdateTray(); tray.Visible = !o.HideTray;
         if (!test && !o.Configured) page = SetupPage;
         engine.Device = o.Device;
-        Title = WindowTitle; Width = 1060; Height = Tall; MinWidth = 880; MinHeight = 560;
+        Title = TitleText; Width = 1060; Height = Tall; MinWidth = 880; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; FontFamily = Sans; FontSize = 17; UseLayoutRounding = true;
         dark = DarkTheme; Paint(); BuildFrame();
         status.SetResourceReference(StyleProperty, "Status"); System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
@@ -78,7 +79,7 @@ partial class MainWindow : Window
                 {
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
                     using (var self = Process.GetCurrentProcess()) Console.WriteLine($"Startup {(DateTime.Now - self.StartTime).TotalMilliseconds:0} ms · {self.WorkingSet64 >> 20} MiB");
-                    Capture.Check(); await CheckDownloads(); await CheckQueue(); Desktop.Check(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); Logo.Check(); Hearing.Check(); CheckTrayMenu(); CheckUpdates(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
+                    Capture.Check(); await CheckDownloads(); await CheckQueue(); Desktop.Check(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); Logo.Check(); Hearing.Check(); CheckTrayMenu(); CheckUpdates(); Store.Check(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
                     if (hotkey == 0) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
@@ -110,7 +111,7 @@ partial class MainWindow : Window
             }
             else
             {
-                _ = WatchUpdates();
+                if (!Store.Packaged) _ = WatchUpdates();
                 if (page == SetupPage) return;
                 if (o.Benchmark != null && !o.Benchmark.Contains("MiB RAM")) o.Benchmark = null;
                 if (o.Configured && o.Benchmark == null && !Discreet && !o.SkippedTest) await Benchmark();
@@ -167,11 +168,17 @@ partial class MainWindow : Window
     void Bind()
     {
         hotkey = Desktop.Bind(handle, o.Shortcut);
-        status.Text = hotkey == 0 ? T("Raccourci indisponible. Modifie-le dans Réglages.", "Shortcut unavailable. Change it in Settings.") : "";
+        status.Text = hotkey != 0 ? "" : Store.GitHubCopy ? T("La version GitHub de HandsFree utilise sans doute ce raccourci. Désinstalle-la dans Réglages → Application.", "The GitHub version of HandsFree probably uses this shortcut. Uninstall it in Settings → Application.")
+            : T("Raccourci indisponible. Modifie-le dans Réglages.", "Shortcut unavailable. Change it in Settings.");
     }
-    void StartupCheck() => Check(T("Démarrer avec Windows", "Start with Windows"), Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, StartWithWindows);
-    static void StartWithWindows(bool on)
+    void StartupCheck() => Check(T("Démarrer avec Windows", "Start with Windows"), Store.Packaged ? Store.Starts : Registry.GetValue(@"HKEY_CURRENT_USER\" + Startup, "HandsFree", null) != null, StartWithWindows);
+    void StartWithWindows(bool on)
     {
+        if (Store.Packaged)
+        {
+            if (!Store.Start(on)) status.Text = T("Windows a désactivé le démarrage de HandsFree. Réactive-le dans Paramètres → Applications → Démarrage.", "Windows turned off starting HandsFree. Turn it back on in Settings → Apps → Startup.");
+            return;
+        }
         using var key = Registry.CurrentUser.CreateSubKey(Startup);
         if (on) key.SetValue("HandsFree", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("HandsFree", false);
     }
@@ -309,6 +316,8 @@ partial class MainWindow : Window
         Group("Application", () =>
         {
             UpdateSettings();
+            if (Store.GitHubCopy) Option(T("La version GitHub est aussi installée", "The GitHub version is also installed"), T("Les deux versions se disputent le raccourci. Désinstalle « HandsFree » de Nexko dans les paramètres Windows.", "Both versions compete for the shortcut. Uninstall “HandsFree” by Nexko in Windows Settings."),
+                ButtonOf(T("Ouvrir", "Open"), () => Open("ms-settings:appsfeatures"), true));
             StartupCheck();
             Check(T("Démarrer masqué", "Start hidden"), o.StartHidden, b => o.StartHidden = b);
             Check(T("Afficher l’icône près de l’horloge", "Show the icon near the clock"), !o.HideTray, b => { o.HideTray = !b; tray.Visible = b; },
@@ -318,7 +327,7 @@ partial class MainWindow : Window
         });
         Group(T("À propos", "About"), () =>
         {
-            Label($"HandsFree {Current}, Nexko, " + T("licence MIT", "MIT license"));
+            Label((Store.Packaged ? $"HandsFree Voice {Current}, MCMinelab, " : $"HandsFree {Current}, Nexko, ") + T("licence MIT", "MIT license"));
             Row(LinkOf(T("Code source sur GitHub", "Source code on GitHub"), () => Open("https://github.com/Nexkoo/HandsFree")),
                 LinkOf(T("Ouvrir le dossier des données", "Open the data folder"), () => Open(Model.Root)));
             Put(Hint(T("Merci à Handy (CJ Pais) pour le catalogue de modèles et transcribe.cpp, à whisper.cpp et ggml (Georgi Gerganov), Whisper.net, Silero VAD, Sherpa-ONNX, NAudio, aux polices Literata et Source Sans, et aux auteurs des modèles. HandsFree n’écrit aucun journal.",

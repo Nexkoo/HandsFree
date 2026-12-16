@@ -1,4 +1,4 @@
-# HandsFree 1.8.0
+# HandsFree 1.8.1
 
 Dictée locale dans une centaine de langues pour Windows 11 x64, avec une interface en français et en anglais. Le logiciel est développé en C# avec .NET 10, WPF, NAudio, Silero VAD et transcribe.cpp.
 

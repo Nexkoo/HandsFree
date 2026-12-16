@@ -43,9 +43,19 @@ Recherche, téléchargement et installation des nouvelles versions, menu de la z
 
 Fenêtre d’installation et de désinstallation dessinée autour du logo, premier lancement en quatre étapes avec micro et dictée réels.
 
-## 1.9.0 — Traductions de l’interface (prochaine étape)
+## 1.9.0 — Dicter et traduire (validée le 15 décembre 2026, à lancer)
 
-Viser les 30 langues d’interface de Handy, arabe et hébreu de droite à gauche compris, après la refonte des écrans pour ne pas traduire deux fois. Prévoir une relecture par des locuteurs natifs.
+Un second raccourci écoute dans la langue de l’utilisateur et insère le texte traduit dans la langue choisie au préalable. Le texte d’origine reste récupérable. Tout reste hors ligne.
+
+- **Raccourcis par défaut.** Dictée : Ctrl + Espace. Dicter et traduire : Ctrl + Alt + Espace. Mêmes modes que la dictée (basculer, maintenir, auto). Les nouveaux défauts valent pour les nouvelles installations. Une configuration existante garde son raccourci de dictée ; si c’est Ctrl + Alt + Espace, le raccourci de traduction reste à choisir. Ctrl + Espace sert aussi à changer de méthode de saisie en chinois et en japonais et à l’autocomplétion de certains éditeurs : le signaler dans les réglages en cas d’échec d’enregistrement.
+- **Langue d’arrivée.** Choisie dans les réglages et dans le menu de l’icône. Le bandeau d’écoute affiche la direction, par exemple FR → EN.
+- **Moteur.** Tencent Hy-MT3 1.8B, choisi après essai par le propriétaire (Apache 2.0, 102 langues, GGUF officiel), exécuté par llama.cpp dans un processus isolé comme le moteur de dictée, téléchargé à la demande avec empreinte vérifiée. Lire le fichier de licence complet avant intégration. Whisper peut traduire directement vers l’anglais : à comparer à Hy-MT3 avant de choisir le chemin vers l’anglais. NLLB est exclu (licence non commerciale).
+- **Installation et premier lancement.** Présenter clairement les deux fonctions et leurs raccourcis dans l’installateur et le premier lancement, sans imposer le téléchargement du modèle de traduction.
+- **Tests.** Test ciblé pour la traduction, la migration des raccourcis et la récupération du texte d’origine. Mesurer vitesse et mémoire sur CPU.
+
+## 1.10.0 — Interface en sept langues
+
+Garder le français et l’anglais, ajouter l’espagnol, l’allemand, le portugais du Brésil, l’italien et le japonais, installateur compris. Sortir les textes du code vers un fichier par langue. Pas de langue de droite à gauche à ce stade. Prévoir une relecture par des locuteurs natifs.
 
 ## Plus tard — Reformulation locale facultative
 

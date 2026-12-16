@@ -1,4 +1,4 @@
-# HandsFree 1.8.0
+# HandsFree 1.8.1
 
 [Documentation française](README.fr.md) · Windows 11 x64 · MIT · Nexko
 

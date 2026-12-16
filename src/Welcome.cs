@@ -247,7 +247,7 @@ partial class MainWindow
         var choices = new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left, Width = 640 };
         (into, var before) = (choices, into);
         Check(T("Démarrer avec Windows", "Start with Windows"), starts, b => starts = b);
-        Check(T("Mettre à jour automatiquement", "Update automatically"), o.Updates, b => o.Updates = b);
+        if (!Store.Packaged) Check(T("Mettre à jour automatiquement", "Update automatically"), o.Updates, b => o.Updates = b);
         into = before;
         scene.Add(Ruled(choices, new(0, 12, 0, 0)), 18);
     }

@@ -28,7 +28,7 @@ record Model
     public string French { get; init; } = "";
     public string English { get; init; } = "";
 
-    public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HandsFree");
+    public static readonly string Root = Store.Packaged ? Store.Data : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HandsFree");
     public static readonly string Folder = Path.Combine(Root, "models");
     public static readonly Model[] All = Read();
     static Model[] Read()
