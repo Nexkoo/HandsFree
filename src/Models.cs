@@ -173,7 +173,7 @@ class Options
     public bool Dark { get; set; }
     public bool History { get; set; }
     public bool English { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "fr";
-    public string Shortcut { get; set; } = "Ctrl+Alt+Space";
+    public string Shortcut { get; set; } = "Ctrl+Space";
     public bool Gpu { get; set; }
     public string? Benchmark { get; set; }
     public static string Config => Path.Combine(Model.Root, "config.json");
@@ -214,7 +214,7 @@ class Options
         o.Speech ??= o.Language switch { 1 => "fr", 2 => "en", _ => Spoken.Auto };
         if (o.Speech != Spoken.Auto && !Spoken.All.Contains(o.Speech)) o.Speech = Spoken.Auto;
         if (o.Microphone < 0) o.Microphone = 0;
-        if (string.IsNullOrWhiteSpace(o.Shortcut)) o.Shortcut = "Ctrl+Alt+Space";
+        if (string.IsNullOrWhiteSpace(o.Shortcut)) o.Shortcut = "Ctrl+Space";
         return o;
     }
 }

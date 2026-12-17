@@ -1,4 +1,4 @@
-# HandsFree 1.8.1
+# HandsFree 1.8.2
 
 [Documentation française](README.fr.md) · Windows 11 x64 · MIT · Nexko
 
@@ -13,8 +13,8 @@ Developer documentation in French includes the [handoff](docs/HANDOFF.md), [arch
 > **Smart App Control.** HandsFree is not signed yet. If this Windows 11 protection is on, it can block the installer or the app, and Windows offers no exception for a single app. To check, open Windows Security → App & browser control → Smart App Control. Turning it off lowers the protection of the whole PC, so we do not recommend doing it just for HandsFree.
 
 1. Run `HandsFree-Setup.exe`, then select **Install**. The file is unsigned, so Windows may show a warning first. The logo is drawn while the files are copied, then HandsFree opens. It includes .NET, Silero VAD and multilingual Whisper Tiny. No account or network is needed for dictation.
-2. Follow the four steps. **Microphone**: speak, the line follows your voice live and nothing is recorded. **Model**: the suggested model downloads in the background; a lighter one and a start with **No download** are also offered. **First dictation**: press the shortcut, speak, press again: Whisper Tiny transcribes it on the PC and the text appears in the window. **End**: start with Windows and updates. The downloaded model then takes over. Upgrades keep your preferences and skip these steps.
-3. Focus an editable field in a regular desktop app. Press **Ctrl + Alt + Space**, speak, then press it again. Keep the same field focused. **Esc** cancels while recording or processing.
+2. Follow the four steps. **Microphone**: speak, the line follows your voice live and nothing is recorded. **Model**: the suggested model downloads in the background; a lighter one and a start with **No download** are also offered. **First dictation**: press the shortcut, speak, press again: the text is transcribed on the PC and appears in the window. Like Handy, this step waits for the chosen model to finish downloading, with its progress at the bottom of the window. With **No download**, Whisper Tiny is used. **End**: start with Windows and updates. The downloaded model then takes over. Upgrades keep your preferences and skip these steps.
+3. Focus an editable field in a regular desktop app. Press **Ctrl + Space**, speak, then press it again. Keep the same field focused. **Esc** cancels while recording or processing.
 4. Use Settings to choose the spoken language among those the active model knows, or automatic detection. Toggle, the default, uses the shortcut once to start and once to stop. Hold listens while the keys are down. Auto mode combines both: a press longer than 0.4 seconds ends on release, a short tap waits for the next one. To change the shortcut, click the field, press the keys and select **Set**. Ctrl, Alt or Windows is required, except for F1 to F24.
 5. Closing the window keeps the app in the system tray. Right-click the icon to copy the last dictation, change the model or microphone, or check for updates. The last dictation stays in memory only, until the next one. To uninstall, use Windows Settings → Apps → Installed apps: HandsFree closes by itself.
 
@@ -64,7 +64,7 @@ Whisper and Parakeet Ultra files from earlier versions keep working with their o
 
 Models whose license forbids commercial use are excluded. The Moonshine Community license limits commercial use of the non-English Moonshine models, and MedASR follows Google's Health AI terms. Check the link of each model. Voxtral Small 24B is excluded because it exceeds 25 GiB.
 
-The benchmark compares the CPU with every Vulkan adapter on the active model and reports memory. The first load on a graphics card can take about ten seconds while the driver prepares. The recommendation considers the language, RAM, graphics memory and published measurements.
+The benchmark compares the CPU with every Vulkan adapter on the active model and reports memory. After the first launch or a model change, it runs once the window is closed to the notification area, so it never blocks the window. The first load on a graphics card can take about ten seconds while the driver prepares. The recommendation considers the language, RAM, graphics memory and published measurements.
 
 ## Data and limitations
 

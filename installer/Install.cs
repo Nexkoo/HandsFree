@@ -18,7 +18,7 @@ using Microsoft.Win32;
 // build.ps1 compiles it for the .NET Framework included in Windows 11, so it opens before anything is installed.
 sealed class Install : Window
 {
-    const double Low = 292;
+    const double Low = 376;
     static readonly bool english = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "fr";
     static string T(string fr, string en) => english ? en : fr;
     readonly Logo logo;

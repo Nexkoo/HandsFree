@@ -27,7 +27,7 @@ partial class MainWindow
     readonly TranslateTransform transferShift = new(0, DockHeight);
     void DrawTransfer()
     {
-        if (Practicing) SayTrial();
+        if (Practicing) { ShowPractice(); SayTrial(); }
         if (queue.Count > 0)
         {
             string name = queue[0].Model.Name; bool focused = transferLine.IsKeyboardFocusWithin;
@@ -154,6 +154,8 @@ partial class MainWindow
         DrawTransfer();
         if (!done) { Refresh(); return; }
         if (!IsVisible && !o.HideTray) tray.ShowBalloonTip(3000, "HandsFree", m.Name + T(" est prêt.", " is ready."), System.Windows.Forms.ToolTipIcon.Info);
+        // The first dictation was waiting for this model.
+        if (page == SetupPage && m == wanted && Active.Id == before) { Adopt(m); return; }
         // A dictation or a test in progress keeps its engine, and so does the first launch.
         while ((busy || page == SetupPage) && !exiting) await Task.Delay(200);
         if (exiting) return;

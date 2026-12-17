@@ -2,6 +2,13 @@
 
 Les numéros correspondent aux versions de l’application. Les installateurs sont produits localement. Un tag source ne signifie pas qu’un binaire signé est disponible sur GitHub.
 
+## 1.8.2
+
+- Premier lancement et installation : les boutons passent sous le texte, dans le sens de la lecture, après les choix de l’étape, et grandissent. Le bouton **Continuer** de l’étape du micro est toujours en noir. Plusieurs personnes ne l’avaient pas vu.
+- Le test de vitesse ne bloque plus la fenêtre après le premier lancement ni après un changement de modèle. Il se lance quand la fenêtre est fermée près de l’horloge. En attendant, la carte graphique est utilisée si elle existe. **Mesurer** le lance tout de suite.
+- La première dictée se fait avec le modèle choisi, comme dans Handy. Pendant son téléchargement, l’étape attend et la progression reste en bas de la fenêtre. Un modèle déjà installé sert tout de suite. **Sans téléchargement** garde Whisper Tiny.
+- Le raccourci par défaut devient **Ctrl + Espace** pour les nouvelles installations. Une configuration existante garde le sien.
+
 ## 1.8.1
 
 - Version pour le Microsoft Store, **HandsFree Voice**, éditée par MCMinelab. Le Store la signe, ce qui évite le blocage du Contrôle intelligent des applications, et installe les nouvelles versions. `build.ps1` produit le paquet `HandsFree-Voice-1.8.1-x64.msix` en plus de l’installateur.

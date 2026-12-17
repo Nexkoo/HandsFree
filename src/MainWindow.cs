@@ -75,7 +75,7 @@ partial class MainWindow : Window
             HwndSource.FromHwnd(handle)!.AddHook(Hook); Desktop.Frame(handle, dark);
             Bind();
         };
-        Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); } };
+        Closing += (_, e) => { if (!exiting) { e.Cancel = true; Hide(); MeasureLater(); } };
         Closed += (_, _) => { Deafen(); fadeTimer.Stop(); timer.Stop(); recording?.Dispose(); Unmute(); work?.Cancel(); transfer?.Cancel(); leaving.Cancel(); engine.Dispose(); tray.Dispose(); overlay.Close(); };
         timer.Tick += Tick;
         if (Discreet) SourceInitialized += (_, _) => Launch(); else Loaded += (_, _) => Launch();
@@ -92,7 +92,7 @@ partial class MainWindow : Window
                     using (var self = Process.GetCurrentProcess()) Console.WriteLine($"Startup {(DateTime.Now - self.StartTime).TotalMilliseconds:0} ms · {self.WorkingSet64 >> 20} MiB");
                     Capture.Check(); await CheckDownloads(); await CheckQueue(); Desktop.Check(); await LiveBench.Check(); CheckOverlay(); CheckTheme(); Logo.Check(); Hearing.Check(); CheckTrayMenu(); CheckUpdates(); Store.Check(); CheckShortcut(); Corrections.Check(); Measurement.Check(); Spoken.Check();
                     if (new Desktop.Target(1, 2) == new Desktop.Target(1, 3)) throw new Exception("Field guard");
-                    if (hotkey == 0) throw new Exception("Hotkey unavailable");
+                    if (hotkey == 0 && Environment.GetEnvironmentVariable("HF_SHOTS") == null) throw new Exception("Hotkey unavailable");
                     foreach (var english in new[] { true, false })
                     {
                         o.English = english; Bind();
@@ -372,6 +372,11 @@ partial class MainWindow : Window
     void Choose(Model m)
     {
         engine.Dispose(); gpuDown = false; o.ModelId = m.Id; o.Benchmark = null; Save(); Refresh(); status.Text = Active.ToString();
-        Dispatcher.InvokeAsync(async () => await Benchmark());
+        Prepare(); if (!IsVisible) MeasureLater();
+    }
+    // The speed test blocks the window for a while, so it waits until the window is closed to the notification area.
+    void MeasureLater()
+    {
+        if (o.Configured && o.Benchmark == null && !busy && !isTest && Active != Model.All[0]) _ = Benchmark();
     }
 }

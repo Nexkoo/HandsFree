@@ -32,7 +32,7 @@ partial class MainWindow
     void FitStage(bool moving)
     {
         if (stage == null) return;
-        double height = Math.Max(120, Math.Min(step < 2 ? 452 : 340, (ActualHeight > 0 ? ActualHeight : Height) - 36 - (step < 2 ? 292 + (docked ? DockHeight : 0) : 404)));
+        double height = Math.Max(120, Math.Min(step < 2 ? 452 : 340, (ActualHeight > 0 ? ActualHeight : Height) - 36 - (step < 2 ? 388 + (docked ? DockHeight : 0) : 488)));
         if (moving && Motion && stage.ActualHeight > 0) { stage.Height = stage.ActualHeight; stage.BeginAnimation(HeightProperty, Glide(height, 500)); }
         else { stage.BeginAnimation(HeightProperty, null); stage.Height = height; }
     }
@@ -64,7 +64,7 @@ partial class MainWindow
             Hearing.Faint => (T("On t’entend à peine.", "We can barely hear you."), T("Parle un peu plus fort, ou choisis un autre micro.", "Speak a little louder, or choose another microphone.")),
             _ => (T("Dis quelque chose.", "Say something."), T("Le trait bouge dès que ton micro t’entend. Rien n’est enregistré.", "The line moves as soon as your microphone hears you. Nothing is recorded."))
         };
-        var next = BigButton(T("Continuer", "Continue"), () => Go(1), hearing.State != Hearing.Voice);
+        var next = BigButton(T("Continuer", "Continue"), () => Go(1));
         scene.Say(title, text, hearing.State == Hearing.Nothing ? [next, LinkOf(T("Réglages Windows du micro", "Windows microphone settings"), () => Open("ms-settings:privacy-microphone"))] : [next]);
     }
     // Opens the microphone while its step is on screen, and at no other time.
@@ -133,7 +133,7 @@ partial class MainWindow
         void Take(Model m)
         {
             wanted = m;
-            if (m.Installed) chosen = m;
+            if (m.Installed) Adopt(m);
             // Without enough room on the disk, the reason is shown and the step stays.
             else { Download(m); if (queue.Count == 0) return; }
             Go(2);
@@ -167,6 +167,18 @@ partial class MainWindow
     Border[] caps = [];
     string? said;
     bool Practicing => page == SetupPage && step == 2;
+    // Like Handy, the first dictation waits for the chosen model: Whisper Tiny would undersell HandsFree.
+    bool Waiting => wanted != null && !wanted.Installed && queue.Any(q => q.Model == wanted);
+    void Adopt(Model m)
+    {
+        chosen = m;
+        if (m == Active) return;
+        engine.Dispose(); o.ModelId = m.Id;
+        // Before the speed test, a graphics card is trusted as the suggestion did.
+        if (o.Benchmark == null) o.Gpu = cards?.Length > 0;
+        Save();
+        if (Practicing) { Prepare(); ShowPractice(); SayTrial(); }
+    }
     void PracticeStep()
     {
         practice.Foreground = practice.CaretBrush = Fg; practice.SelectionBrush = Tone("Focus");
@@ -182,7 +194,7 @@ partial class MainWindow
     readonly TextBlock trial = new() { FontSize = 16, TextWrapping = TextWrapping.Wrap };
     void SayTrial()
     {
-        trial.Visibility = Active == Model.All[0] ? Visibility.Visible : Visibility.Collapsed; trial.Foreground = Dim; trial.Inlines.Clear();
+        trial.Visibility = Active == Model.All[0] && !Waiting ? Visibility.Visible : Visibility.Collapsed; trial.Foreground = Dim; trial.Inlines.Clear();
         trial.Inlines.Add(new System.Windows.Documents.Run(T("Essai avec Whisper Tiny", "Trial with Whisper Tiny")) { FontWeight = FontWeights.SemiBold, Foreground = Fg });
         trial.Inlines.Add(T(", le petit modèle fourni. ", ", the small included model. ")
             + (wanted == null || wanted == Model.All[0] || !wanted.Installed && queue.All(q => q.Model != wanted) ? T("Des modèles plus précis t’attendent dans la page Modèles.", "More accurate models are waiting on the Models page.")
@@ -193,6 +205,7 @@ partial class MainWindow
     {
         var next = BigButton(T("Continuer", "Continue"), () => Go(3)); next.IsDefault = said is { Length: > 0 };
         var skip = LinkOf(T("Passer", "Skip"), () => Go(3));
+        if (Waiting) { scene.Say(T("On prépare ", "Getting ") + wanted!.Name + T(".", " ready."), T("Ton premier essai se fera avec lui. Le téléchargement avance en bas de la fenêtre.", "Your first dictation will use it. The download is shown at the bottom of the window."), skip); return; }
         if (hotkey == 0) { scene.Say(T("À toi.", "Your turn."), T("Une autre application utilise déjà ce raccourci. Tu pourras le changer dans Réglages.", "Another app already uses this shortcut. You can change it in Settings."), next); return; }
         if (said is { Length: > 0 }) { scene.Say(T("C’est tout.", "That’s it."), T("Ça marche pareil dans toutes tes applications, là où se trouve ton curseur.", "It works the same in every app, wherever your cursor is."), next); return; }
         var keys = Keys(); caps = keys.Children.OfType<Border>().ToArray();
@@ -202,7 +215,7 @@ partial class MainWindow
             : gripped ? T("Pas besoin de maintenir. Lis la phrase, puis appuie une fois pour finir.", "No need to hold. Read the sentence, then press once to end.") : T("Lis la phrase, puis appuie à nouveau.", "Read the sentence, then press again."), skip);
         else scene.Say(T("À toi.", "Your turn."), (said == null ? "" : T("On n’a rien entendu. ", "We heard nothing. "))
             + (hold ? T("Maintiens ces touches, lis la phrase, relâche.", "Hold these keys, read the sentence, release.") : T("Appuie une fois sur ces touches, lis la phrase, puis appuie à nouveau.", "Press these keys once, read the sentence, then press again.")), skip);
-        ((Panel)skip.Parent).Children.Insert(0, keys); keys.HorizontalAlignment = HorizontalAlignment.Right;
+        ((Panel)skip.Parent).Children.Insert(0, keys); keys.Margin = new(0, 0, 28, 0);
         ShowKeys();
     }
     void ShowKeys()
@@ -223,6 +236,7 @@ partial class MainWindow
     }
     void StartPractice()
     {
+        if (Waiting) return;
         practice.Clear(); practice.Focus(); status.Text = "";
         Start();
         // Without a microphone, the reason is already shown below.
@@ -254,8 +268,9 @@ partial class MainWindow
     void EndSetup()
     {
         try { StartWithWindows(starts); } catch (Exception e) { Error(e); }
+        // Until the speed test, a graphics card is trusted as the suggestion did.
+        if (o.Benchmark == null) o.Gpu = cards?.Length > 0;
         o.Configured = o.SkippedTest = true; Save(); Navigate(0); Bind();
-        // The speed test that follows Choose also finds the right graphics card for later.
         if (chosen != null && chosen != Active) Choose(chosen); else Prepare();
     }
     void CheckSetup()
@@ -264,13 +279,17 @@ partial class MainWindow
         for (step = 0; step < Steps; step++)
         {
             cards = step == 1 ? [] : null; Draw(); UpdateLayout();
+            if (Environment.GetEnvironmentVariable("HF_SHOTS") is string shots) Shot(Path.Combine(shots, $"{(o.English ? "en" : "fr")}-setup-{step + 1}.png"));
             if (side.Visibility == Visibility.Visible || ear != null || scene.Parent != pages || scroll.ExtentHeight > scroll.ViewportHeight + 1) throw new Exception($"First launch, step {step + 1}: {scroll.ExtentHeight} for {scroll.ViewportHeight}");
         }
         step = 2; said = null; Draw(); EndPractice(null, "Bonjour"); if (practice.Text != "Bonjour" || said != "Bonjour" || ghost.IsVisible) throw new Exception("First dictation kept");
         practice.Clear(); EndPractice(null, ""); if (said != "" || ghost.Visibility != Visibility.Visible) throw new Exception("First dictation empty");
         string Trial() { SayTrial(); return string.Concat(trial.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text)); }
         var other = Model.All.First(m => !m.Installed); wanted = null; string none = Trial(); wanted = other; if (Trial() != none) throw new Exception("Trial, cancelled download");
-        queue.Add((other, Active.Id)); if (!Trial().Contains(other.Name)) throw new Exception("Trial, download"); queue.Clear(); wanted = null;
+        queue.Add((other, Active.Id)); if (!Trial().Contains(other.Name)) throw new Exception("Trial, download");
+        if (!Waiting || trial.Visibility == Visibility.Visible) throw new Exception("First dictation waits for the chosen model");
+        StartPractice(); if (recording != null) throw new Exception("First dictation started before the model");
+        queue.Clear(); wanted = null; if (Waiting) throw new Exception("Waiting without a download");
         said = null; (step, cards, o.Speech) = (before, known, language);
     }
 }

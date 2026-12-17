@@ -42,8 +42,8 @@ static class Look
     public static Button BigButton(string text, Action action, bool quiet = false)
     {
         var button = ButtonOf(text, action, quiet);
-        button.FontSize = 20; button.MinHeight = 54; button.Padding = new(30, 8, 30, 10); button.Margin = new(0); button.IsDefault = true;
-        button.Resources["Round"] = new CornerRadius(27); button.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, "BigRing");
+        button.FontSize = 22; button.MinHeight = 62; button.Padding = new(40, 8, 40, 10); button.Margin = new(0); button.IsDefault = true;
+        button.Resources["Round"] = new CornerRadius(31); button.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, "BigRing");
         return button;
     }
     // A thin grey underline that turns black and thicker under the mouse.
@@ -94,16 +94,15 @@ static class Look
     }
 }
 
-// One step of the installation or of the first launch: a title and a sentence, and what to do about them on the right.
+// One step of the installation or of the first launch: a title, a sentence, then what to do, right where the reading ends.
 sealed class Scene : StackPanel
 {
     readonly TextBlock title = new() { FontFamily = Look.Serif, FontWeight = FontWeights.Medium, FontSize = 45, LineHeight = 54, TextWrapping = TextWrapping.Wrap, Margin = new(0, 6, 0, 8) },
         text = new() { FontSize = 19, LineHeight = 27, TextWrapping = TextWrapping.Wrap, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
-    readonly StackPanel actions = new() { Margin = new(40, 14, 0, 0) };
+    readonly StackPanel actions = new() { Orientation = Orientation.Horizontal, Margin = new(0, 22, 0, 0) };
     public Scene(string title, string text, params Button[] actions)
     {
-        var row = new Grid { ColumnDefinitions = { new(), new() { Width = GridLength.Auto } } };
-        Grid.SetColumn(this.actions, 1); row.Children.Add(new StackPanel { Children = { this.title, this.text } }); row.Children.Add(this.actions); Children.Add(row);
+        Children.Add(this.title); Children.Add(this.text); Children.Add(this.actions);
         this.text.SetResourceReference(TextBlock.ForegroundProperty, "Dim");
         System.Windows.Automation.AutomationProperties.SetLiveSetting(this.text, System.Windows.Automation.AutomationLiveSetting.Polite);
         Say(title, text, actions);
@@ -112,9 +111,10 @@ sealed class Scene : StackPanel
     public void Say(string title, string text, params Button[] actions)
     {
         this.title.Text = title; Text = text; this.actions.Children.Clear();
-        foreach (var action in actions) { action.HorizontalAlignment = HorizontalAlignment.Right; if (!action.IsDefault) action.Margin = new(0, 10, -4, 0); this.actions.Children.Add(action); }
+        foreach (var action in actions) { action.VerticalAlignment = VerticalAlignment.Center; action.Margin = new(0, 0, 28, 0); this.actions.Children.Add(action); }
     }
-    public void Add(UIElement part, double gap) => Children.Add(new Border { Child = part, Margin = new(0, gap, 0, 0) });
+    // Choices come before the buttons, which close the step.
+    public void Add(UIElement part, double gap) => Children.Insert(Children.IndexOf(actions), new Border { Child = part, Margin = new(0, gap, 0, 0) });
     // The title first, then the sentence, what to do and the rest.
     public void Appear()
     {

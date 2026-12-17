@@ -1,6 +1,6 @@
 # Fiche Microsoft Store — HandsFree Voice
 
-Textes à coller dans Partner Center. Les captures se régénèrent avec la commande ci-dessous. Chacune fait 1920 × 1080 et utilise des réglages vierges.
+Textes à coller dans Partner Center. Les captures se régénèrent avec la commande ci-dessous, HandsFree quitté pour libérer son raccourci. Chacune fait 1920 × 1080 et utilise des réglages vierges.
 
 ```powershell
 $env:HF_SHOTS = "$PWD\.cache\store"; .\.cache\dev\HandsFree.exe --test-ui; $env:HF_SHOTS = $null
@@ -26,7 +26,7 @@ Catégorie : application, pas un jeu. Réponse « Non » à chaque question : pa
 
 **Description**
 
-Dicte au lieu de taper, dans n’importe quelle application de Windows. Appuie sur Ctrl + Alt + Espace, parle, appuie à nouveau : le texte s’écrit là où se trouve ton curseur.
+Dicte au lieu de taper, dans n’importe quelle application de Windows. Appuie sur Ctrl + Espace, parle, appuie à nouveau : le texte s’écrit là où se trouve ton curseur.
 
 Tout se passe sur ton PC. Ta voix n’est jamais envoyée sur Internet, il n’y a ni compte ni télémétrie, et la dictée fonctionne hors ligne. HandsFree reconnaît une centaine de langues. Le modèle Whisper Tiny est inclus. Des modèles plus précis, comme Parakeet ou Cohere Transcribe, se téléchargent en un clic quand tu le décides. HandsFree utilise ta carte graphique si elle est compatible, et sinon le processeur.
 
@@ -51,7 +51,7 @@ Tout se passe sur ton PC. Ta voix n’est jamais envoyée sur Internet, il n’y
 
 **Description**
 
-Dictate instead of typing, in any Windows app. Press Ctrl + Alt + Space, speak, press again: the text appears where your cursor is.
+Dictate instead of typing, in any Windows app. Press Ctrl + Space, speak, press again: the text appears where your cursor is.
 
 Everything stays on your PC. Your voice is never sent over the internet, there is no account and no telemetry, and dictation works offline. HandsFree recognizes about a hundred languages. The Whisper Tiny model is included. More accurate models, such as Parakeet or Cohere Transcribe, download in one click when you choose. HandsFree uses your graphics card when it can, and the processor otherwise.
 
@@ -76,4 +76,4 @@ HandsFree Voice is a desktop dictation app built with WPF and .NET. It needs run
 
 ## Notes pour la certification (à coller en anglais)
 
-No account or sign-in is needed. On first launch, a four-step welcome appears: microphone check, model choice (choose "No download" to use the included Whisper Tiny model offline), a first dictation, and the startup option. To test dictation, open Notepad, click in it, press Ctrl + Alt + Space, speak a sentence, then press Ctrl + Alt + Space again: the text is typed into Notepad after a short processing time. Esc cancels a dictation. The app connects to the internet only when the user downloads an optional model from Hugging Face. Closing the window keeps the app in the notification area; "Quit" is in Settings → Application.
+No account or sign-in is needed. On first launch, a four-step welcome appears: microphone check, model choice (choose "No download" to use the included Whisper Tiny model offline), a first dictation (it waits until the chosen model is downloaded), and the startup option. To test dictation, open Notepad, click in it, press Ctrl + Space, speak a sentence, then press Ctrl + Space again: the text is typed into Notepad after a short processing time. Esc cancels a dictation. The app connects to the internet only when the user downloads an optional model from Hugging Face. Closing the window keeps the app in the notification area; "Quit" is in Settings → Application.
